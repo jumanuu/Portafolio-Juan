@@ -94,7 +94,15 @@ src/
 ├── styles/          # CSS por componente
 ├── coments/         # Firebase config (nombre histórico - typo)
 ├── dataconnect-generated/  # Firebase generated code
-├── App.jsx          # Entry component
+├── game/            # Portafolio en modo juego (Three.js), cargado con lazy()
+│   ├── Game.jsx     # Canvas + Physics + capa de UI
+│   ├── config/      # zones.js (zonas del CV), cityLayout.js (mapa con semilla), collisionGroups.js
+│   ├── store/       # useGameStore (zustand, estado de UI) + gameRefs (estado mutable por frame)
+│   ├── buildings/   # Edificios con formas (archetypes.js) y sus rupturas (breaks/)
+│   ├── showroom/    # Sala de muestras de edificios (?showroom)
+│   ├── car/ camera/ world/ effects/   # Escena 3D
+│   └── ui/          # HUD, panel de zona, minimapa, joystick, intro
+├── App.jsx          # Elige modo juego o clásico (#classic, localStorage, sin WebGL → clásico)
 └── main.jsx         # ReactDOM render
 public/
 ├── IMAGENES/        # Imágenes del portfolio
@@ -127,6 +135,20 @@ El proyecto usa **Tailwind CSS v4** con el plugin Vite:
 // ✅ Combinar con CSS custom
 <motion.div className="header-band" whileHover={{ scale: 1.05 }}>
 ```
+
+## Modo juego (Three.js)
+- Stack: `@react-three/fiber` + `@react-three/drei` + `@react-three/rapier` (física) + `@react-three/postprocessing` (bloom) + `zustand`
+- Modelos low-poly generados en código (sin GLTF). Fuente 3D local: `game/config/fonts.js` (Orbitron `.woff`)
+- Para añadir o mover una zona del CV: editar `game/config/zones.js`. Su `position` debe ser el centro de una manzana (±14, ±42, ±70, ±98); esa manzana queda como plaza sin edificios
+- El contenido de los paneles reutiliza los componentes del modo clásico (`About`, `Experience`, `GridProjects`, `FeedbackForm`, `Footer`)
+- No leer ni escribir estado por frame con `useState`: usar `gameRefs` (store) y refs
+- `?debug` en la URL: colliders visibles, FPS y `window.__game`
+- `?showroom` en la URL: sala de muestras con las 7 formas de edificio en 3 alturas y las 4 rupturas (fragmentos, vuelco, derrumbe, desintegración). Con `?showroom&debug`, `window.__physics` mide el coste de la física
+- Edificios con forma: `buildings/archetypes.js` describe cada forma como piezas físicas (rol, collider, material); `BreakableBuilding` las fusiona para el edificio intacto y las suelta al romperse
+- Formas de la ciudad: `ARCHETYPES` en `config/cityLayout.js` (lista por distrito, aparte para torres) y `BREAK_OVERRIDES` para cambiar la ruptura de una forma. `world/Building.jsx` solo tiene la lógica de choque con el coche. En calidad baja todos los edificios usan la desintegración (sin física)
+- Materiales transparentes con `side: DoubleSide`: añadir siempre `forceSinglePass`. Sin eso three.js dibuja dos pasadas y recalcula el programa del shader en cada draw (hundía el FPS con muchos escombros)
+- Modo clásico: `#classic` en la URL. Sin WebGL se usa siempre el clásico
+- Las utilidades de padding/margin de Tailwind no aplican: el reset `*` de `globals.css` no está en una capa y las anula. Usar CSS propio para eso
 
 ## Deployment
 - **GitHub Pages**: Deploy automatico a `https://jumanuu.github.io/Portafolio-Juan/`

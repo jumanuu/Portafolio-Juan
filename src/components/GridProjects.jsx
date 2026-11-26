@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 function GridProjects({ project }) {
   const isVideo = project.category === "video";
@@ -104,8 +105,8 @@ function GridProjects({ project }) {
         )}
       </div>
 
-      {/* 🎥 MODAL VIDEO */}
-      {openVideo && (
+      {/* 🎥 MODAL VIDEO (portal: el panel del juego usa transform y rompería position: fixed) */}
+      {openVideo && createPortal(
         <div className="video-modal">
           <div
             className="video-backdrop"
@@ -125,11 +126,12 @@ function GridProjects({ project }) {
               className="video-player"
             />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 🖼️ MODAL GALERÍA */}
-      {openGallery && (
+      {openGallery && createPortal(
         <div className="gallery-modal">
           <div
             className="gallery-backdrop"
@@ -158,7 +160,8 @@ function GridProjects({ project }) {
               ▶
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

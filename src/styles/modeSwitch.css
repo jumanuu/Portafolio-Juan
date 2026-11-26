@@ -1,0 +1,37 @@
+/* Botón flotante del modo clásico para volver al juego.
+   CSS propio (no utilidades de Tailwind): el reset `* { padding: 0 }` de
+   globals.css no está en una capa y anula las utilidades de padding. */
+.mode-switch-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid #b88cff;
+  background: rgba(26, 22, 37, 0.92);
+  color: #f1eaff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(184, 140, 255, 0.45);
+  backdrop-filter: blur(8px);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.mode-switch-btn:hover {
+  transform: scale(1.05);
+  background: #2a2340;
+}
+
+@media (max-width: 768px) {
+  .mode-switch-btn {
+    right: 14px;
+    bottom: 14px;
+    padding: 10px 16px;
+    font-size: 0.82rem;
+  }
+}

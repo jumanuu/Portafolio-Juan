@@ -1,0 +1,689 @@
+/* ==========================================================
+   Portafolio en modo juego: HUD, paneles y controles
+   ========================================================== */
+
+.game-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0710;
+  color: #f1eaff;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.game-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.game-root kbd {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid rgba(184, 140, 255, 0.5);
+  border-bottom-width: 3px;
+  background: #1a1625;
+  color: #f1eaff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.62rem;
+}
+
+.game-root button:focus-visible,
+.game-root a:focus-visible {
+  outline: 2px solid #00f0ff;
+  outline-offset: 2px;
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+.hud-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px;
+  background: rgba(19, 15, 26, 0.6);
+  border: 1px solid rgba(184, 140, 255, 0.3);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+}
+
+.hud-role {
+  font-size: 0.68rem;
+  color: #00f0ff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hud-name {
+  font-family: "Orbitron", sans-serif;
+  font-size: 1.02rem;
+  letter-spacing: 0.06em;
+  color: #f1eaff;
+  text-shadow: 0 0 12px rgba(184, 140, 255, 0.7);
+}
+
+.hud-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(184, 140, 255, 0.4);
+  background: rgba(19, 15, 26, 0.72);
+  color: #f1eaff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.hud-btn:hover,
+.hud-btn.active {
+  border-color: #00f0ff;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+  transform: translateY(-1px);
+}
+
+.hud-btn-icon {
+  padding: 0 10px;
+}
+
+.hud-help {
+  position: absolute;
+  top: 72px;
+  right: 20px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 16px 18px;
+  background: rgba(19, 15, 26, 0.9);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+}
+
+.hud-help h3 {
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.15em;
+  color: #00f0ff;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+}
+
+/* ---------- Viaje rápido ---------- */
+.fast-travel {
+  position: relative;
+}
+
+.fast-travel-list {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: 2;
+  min-width: 240px;
+  list-style: none;
+  padding: 8px;
+  background: rgba(19, 15, 26, 0.94);
+  border: 1px solid rgba(184, 140, 255, 0.35);
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+}
+
+.fast-travel-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #f1eaff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fast-travel-list button:hover {
+  background: rgba(184, 140, 255, 0.15);
+}
+
+.fast-travel-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ---------- Lista de controles ---------- */
+.controls-list {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #cfc7ff;
+}
+
+.controls-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.controls-keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.controls-or {
+  color: #6b5b9a;
+  margin: 0 2px;
+}
+
+.controls-touch {
+  font-size: 0.88rem;
+  color: #cfc7ff;
+  line-height: 1.5;
+}
+
+/* ---------- Intro ---------- */
+.intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at center, rgba(11, 7, 16, 0.45), rgba(11, 7, 16, 0.92));
+  backdrop-filter: blur(3px);
+}
+
+.intro-card {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 34px 30px 28px;
+  background: rgba(19, 15, 26, 0.86);
+  border: 1px solid rgba(184, 140, 255, 0.45);
+  border-radius: 24px;
+  box-shadow: 0 0 40px rgba(142, 75, 208, 0.35), inset 0 0 30px rgba(184, 140, 255, 0.06);
+  text-align: center;
+  touch-action: pan-y;
+}
+
+.intro-kicker {
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #00f0ff;
+}
+
+.intro-name {
+  font-family: "Orbitron", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+  line-height: 1.15;
+  margin: 10px 0 6px;
+  color: #f1eaff;
+  text-shadow: 0 0 18px rgba(184, 140, 255, 0.8);
+}
+
+.intro-role {
+  color: #ff7ae6;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+}
+
+.intro-text {
+  color: #cfc7ff;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.intro-card .controls-list,
+.intro-card .controls-touch {
+  text-align: left;
+  max-width: 380px;
+  margin: 0 auto 24px;
+}
+
+.intro-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.intro-btn {
+  padding: 13px 26px;
+  border-radius: 14px;
+  border: 1px solid rgba(184, 140, 255, 0.6);
+  background: transparent;
+  color: #f1eaff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.intro-btn-primary {
+  background: linear-gradient(135deg, #ff2bd6, #8e4bd0);
+  border-color: transparent;
+  box-shadow: 0 0 24px rgba(255, 43, 214, 0.5);
+}
+
+.intro-lang {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 140, 255, 0.4);
+  background: transparent;
+  color: #cfc7ff;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+/* ---------- Panel de zona ---------- */
+.zone-panel {
+  position: absolute;
+  top: 84px;
+  right: 20px;
+  bottom: 20px;
+  z-index: 30;
+  width: min(460px, calc(100vw - 40px));
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 11, 22, 0.92);
+  border: 1px solid color-mix(in srgb, var(--zone-color) 55%, transparent);
+  border-radius: 20px;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--zone-color) 30%, transparent);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.zone-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.zone-panel-kicker {
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #cfc7ff;
+}
+
+.zone-panel-title {
+  font-family: "Orbitron", sans-serif;
+  font-size: 1.3rem;
+  margin-top: 4px;
+  color: var(--zone-color);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--zone-color) 60%, transparent);
+}
+
+.zone-panel-close {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f1eaff;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.zone-panel-close:hover {
+  border-color: var(--zone-color);
+}
+
+.zone-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(184, 140, 255, 0.4) transparent;
+}
+
+/* El título ya está en la cabecera del panel */
+.zone-panel-body > section > h3:first-child {
+  display: none;
+}
+
+.zone-panel-body section {
+  margin: 0;
+}
+
+.zone-panel-body p {
+  line-height: 1.65;
+}
+
+.zone-panel .projects-grid {
+  grid-template-columns: 1fr;
+}
+
+.zone-panel footer {
+  margin-top: 12px;
+  padding: 24px 0 8px;
+  border-radius: 20px;
+}
+
+.zone-panel .comments-section {
+  margin-bottom: 24px;
+  padding-bottom: 0;
+}
+
+.zone-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.zone-contact-text {
+  color: #cfc7ff;
+}
+
+.zone-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #4d8bff, #8e4bd0);
+  color: #fff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  box-shadow: 0 0 20px rgba(77, 139, 255, 0.45);
+}
+
+.zone-reopen {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  z-index: 30;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--zone-color);
+  background: rgba(15, 11, 22, 0.88);
+  color: #f1eaff;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--zone-color) 45%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* ---------- Minimapa ---------- */
+.minimap {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 20;
+  width: 180px;
+  height: 180px;
+  filter: drop-shadow(0 0 12px rgba(184, 140, 255, 0.35));
+}
+
+.minimap svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.minimap-ground {
+  fill: rgba(19, 15, 26, 0.82);
+  stroke: #ff2bd6;
+  stroke-width: 1.2;
+}
+
+.minimap-block {
+  fill: #2a1d4a;
+}
+
+.minimap-park {
+  fill: #0f3a35;
+}
+
+.minimap-hub {
+  fill: #f1eaff;
+}
+
+.minimap-zone {
+  fill-opacity: 0.35;
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: fill-opacity 0.2s ease;
+}
+
+.minimap-zone:hover,
+.minimap-zone:focus-visible {
+  fill-opacity: 0.85;
+  outline: none;
+}
+
+.minimap-car {
+  fill: #ffffff;
+  stroke: #ff2bd6;
+  stroke-width: 1;
+}
+
+/* ---------- Controles táctiles ---------- */
+.touch-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.touch-controls > * {
+  pointer-events: auto;
+}
+
+.joystick {
+  width: 130px;
+  height: 130px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(19, 15, 26, 0.5);
+  border: 2px solid rgba(0, 240, 255, 0.45);
+  box-shadow: inset 0 0 24px rgba(0, 240, 255, 0.15);
+  touch-action: none;
+}
+
+.joystick-knob {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #7df9ff, #00a3b5);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.7);
+  pointer-events: none;
+}
+
+.touch-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.touch-btn {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(184, 140, 255, 0.5);
+  background: rgba(19, 15, 26, 0.72);
+  color: #f1eaff;
+  touch-action: none;
+}
+
+.touch-btn-boost {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  background: linear-gradient(135deg, #ff2bd6, #8e4bd0);
+  box-shadow: 0 0 22px rgba(255, 43, 214, 0.55);
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+}
+
+.touch-btn-boost:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Móvil ---------- */
+@media (max-width: 768px) {
+  .hud {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .hud-brand {
+    padding: 7px 11px;
+  }
+
+  .hud-role,
+  .hud-btn-label {
+    display: none;
+  }
+
+  .hud-name {
+    font-size: 0.72rem;
+  }
+
+  .hud-actions {
+    gap: 6px;
+  }
+
+  .hud-btn {
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .hud-help {
+    top: 56px;
+    right: 10px;
+    width: calc(100vw - 20px);
+  }
+
+  .fast-travel-list {
+    position: fixed;
+    top: 56px;
+    left: 10px;
+    right: 10px;
+    min-width: 0;
+  }
+
+  .minimap {
+    top: 60px;
+    left: 10px;
+    bottom: auto;
+    width: 108px;
+    height: 108px;
+  }
+
+  .zone-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 62vh;
+    max-height: 62dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+  }
+
+  .zone-panel-title {
+    font-size: 1.05rem;
+  }
+
+  .zone-reopen {
+    bottom: calc(170px + env(safe-area-inset-bottom));
+  }
+
+  .intro-card {
+    padding: 30px 20px 22px;
+  }
+}

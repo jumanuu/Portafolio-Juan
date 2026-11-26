@@ -68,6 +68,36 @@ Estoy construyendo mi camino como Desarrollador Frontend y Diseñador Gráfico.`
     language: {
       switch: "ES",
     },
+    game: {
+      loading: "Cargando la ciudad...",
+      introKicker: "Bienvenido a Xenópolis",
+      introText:
+        "Conduce por la ciudad alienígena: cada distrito es una parte de mi CV. Choca edificios, saluda a los aliens y entra en las plataformas de luz para ver el contenido.",
+      drive: "Conducir",
+      classic: "Versión clásica",
+      playMode: "Modo juego",
+      help: "Controles",
+      close: "Cerrar",
+      open: "Abrir",
+      fastTravel: "Viaje rápido",
+      hub: "Inicio",
+      district: "Distrito",
+      zones: {
+        contact: "CONTACTO",
+      },
+      controls: {
+        drive: "Conducir",
+        boost: "Turbo",
+        brake: "Freno",
+        reset: "Reaparecer",
+        close: "Cerrar panel",
+        spaceKey: "Espacio",
+        touch: "Usa el joystick para conducir y el botón TURBO para acelerar.",
+      },
+      turbo: "TURBO",
+      reset: "R",
+      contactText: "¿Hablamos? Descarga mi CV o escríbeme por cualquiera de mis redes.",
+    },
   },
   en: {
     header: {
@@ -137,6 +167,36 @@ I am building my path as a Frontend Developer and Graphic Designer.`,
     },
     language: {
       switch: "EN",
+    },
+    game: {
+      loading: "Loading the city...",
+      introKicker: "Welcome to Xenopolis",
+      introText:
+        "Drive through the alien city: every district is a part of my CV. Smash buildings, say hi to the aliens and drive onto the light platforms to see the content.",
+      drive: "Drive",
+      classic: "Classic version",
+      playMode: "Game mode",
+      help: "Controls",
+      close: "Close",
+      open: "Open",
+      fastTravel: "Fast travel",
+      hub: "Start",
+      district: "District",
+      zones: {
+        contact: "CONTACT",
+      },
+      controls: {
+        drive: "Drive",
+        boost: "Boost",
+        brake: "Brake",
+        reset: "Respawn",
+        close: "Close panel",
+        spaceKey: "Space",
+        touch: "Use the joystick to drive and the TURBO button to speed up.",
+      },
+      turbo: "TURBO",
+      reset: "R",
+      contactText: "Let's talk! Download my CV or reach me on any of my socials.",
     },
   },
 };
