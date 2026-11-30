@@ -15,7 +15,8 @@ import {
 } from "./islandShape";
 
 // Misión del portal: 5 piezas repartidas por el mapa, la micro isla con el arco
-// (al final del muelle), los anillos de la carga de marea y la planicie blanca.
+// (al final del muelle) y los anillos de la carga de marea. La isla de los
+// dinosaurios, al otro lado del portal, está en config/dinoIsland.js.
 
 // Altura del centro de una pieza: bajo el agua flota a la altura del submarino
 const pieceSpot = (id, [x, z], extra = {}) => {
@@ -73,17 +74,6 @@ export const TIDE_RINGS = [1.05, 2.05, Math.PI, -2.05, -1.05].map((rel, i) => {
   return { index: i, x, z, y, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) };
 });
 export const RING_RADIUS = 2;
-
-// --- Planicie blanca: lejos del mapa y del agua
-export const PLAIN_CENTER = [1200, 1200];
-export const PLAIN_SKY = "#eeedf4"; // fondo y niebla en la planicie: horizonte blanco
-export const PLAIN_RADIUS = 120;
-export const PLAIN_LIMIT = 100; // el coche no puede alejarse más del centro
-export const PLAIN_PORTAL = [PLAIN_CENTER[0], PLAIN_CENTER[1] - 10];
-export const PLAIN_PORTAL_YAW = 0; // mira hacia +z
-export const PLAIN_SPAWN = { x: PLAIN_PORTAL[0], z: PLAIN_PORTAL[1] + 8, yaw: 0 };
-export const distToPlain = (x, z) => Math.hypot(x - PLAIN_CENTER[0], z - PLAIN_CENTER[1]);
-export const inPlain = (x, z) => distToPlain(x, z) < PLAIN_RADIUS + 40;
 
 // Al volver: sobre la meseta, delante del arco y mirando hacia la escalera
 export const ISLAND_RETURN = {

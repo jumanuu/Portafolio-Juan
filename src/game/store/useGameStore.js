@@ -41,8 +41,10 @@ export const useGameStore = create((set, get) => ({
   ringsDone: [], // índices de anillos cruzados durante la carga
   chargeEndsAt: 0, // performance.now() en que se acaba el tiempo de la carga
   portalOnAt: 0, // performance.now() al encenderse
-  area: "island", // "island" | "plain"
+  area: "island", // "island" | "dino"
   travelFlash: 0, // performance.now() del último viaje por el portal (fundido blanco)
+  biteFlash: 0, // performance.now() de la última mordida del T-Rex (destello rojo)
+  abyssFlash: 0, // performance.now() en que el kraken atrapó el coche (fundido a oscuro)
   toast: null, // { key, params, id } aviso temporal del HUD
   setQuest: (patch) => set(patch),
 }));
@@ -63,6 +65,12 @@ export const gameRefs = {
   step: 0,
   water: { inWater: false, submerged: false }, // modo submarino del coche
   crash: null, // vuelo del coche tras chocar un árbol a alta velocidad (lo maneja Car.jsx)
+  spin: null, // trompo sin control tras el coletazo de un anquilosaurio (lo maneja Car.jsx)
+  boost: false, // turbo pisado (con acelerador)
+  kraken: null, // el kraken arrastra el coche al fondo (lo maneja Car.jsx)
+  sparks: null, // ráfaga de chispas del coche { x, y, z, nx, nz, id } (car/Sparks.jsx)
+  // T-Rex para el minimapa; `all` guarda el estado de cada dinosaurio (para depurar con ?debug)
+  dino: { trex: null, all: {} },
 };
 
 const HISTORY_STEPS = 8; // ~0.13 s a 60 Hz
@@ -117,15 +125,40 @@ export const consumeImpact = () => {
 const CRASH_SPEED = 14; // velocidad hacia el obstáculo (u/s) a partir de la que sale volando
 const randomSpin = () => (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2);
 
+// Lanza el coche en la dirección (nx, nz) con un vuelo sin control; `power`
+// es la velocidad del golpe (más fuerte = más lejos y más alto)
+export const throwCar = (nx, nz, power) => {
+  if (!gameRefs.car || gameRefs.crash || gameRefs.kraken) return false;
+  const back = 6 + power * 0.45;
+  gameRefs.spin = null;
+  gameRefs.crash = { vx: nx * back, vz: nz * back, vy: 7 + power * 0.22, spin: randomSpin(), t: 0 };
+  gameRefs.shake = Math.max(gameRefs.shake, 0.8);
+  consumeImpact();
+  return true;
+};
+
 // (nx, nz): normal del obstáculo hacia el coche. Devuelve si el coche salió volando.
 const launchCar = (nx, nz, other) => {
   if (!gameRefs.car || gameRefs.crash || other?.rigidBodyObject?.name !== "car") return false;
   const v = getImpactVelocity();
   const approach = -(v.x * nx + v.z * nz);
   if (approach < CRASH_SPEED) return false;
-  const back = 6 + approach * 0.45;
-  gameRefs.crash = { vx: nx * back, vz: nz * back, vy: 7 + approach * 0.22, spin: randomSpin(), t: 0 };
-  gameRefs.shake = Math.max(gameRefs.shake, 0.8);
+  return throwCar(nx, nz, approach);
+};
+
+// Trompo: el coche sale deslizando hacia (nx, nz) y girando sobre sí mismo, sin control
+const SPIN_TIME = 1.1;
+export const spinCar = (nx, nz, speed) => {
+  if (!gameRefs.car || gameRefs.crash || gameRefs.spin || gameRefs.kraken) return false;
+  const push = 5 + speed * 0.55;
+  gameRefs.spin = {
+    vx: nx * push,
+    vz: nz * push,
+    rate: (Math.random() < 0.5 ? -1 : 1) * (10 + speed * 0.25),
+    t: 0,
+    duration: SPIN_TIME,
+  };
+  gameRefs.shake = Math.max(gameRefs.shake, 0.6);
   consumeImpact();
   return true;
 };
@@ -154,10 +187,12 @@ export const placeCar = (x, z, yaw, y = 0.05) => {
   gameRefs.velocityHistory = [];
   gameRefs.lastImpact = null;
   gameRefs.crash = null;
+  gameRefs.spin = null;
+  gameRefs.kraken = null;
   gameRefs.snapCamera = true;
 };
 
-// Viaje rápido y minimapa: siempre a la isla (también desde la planicie)
+// Viaje rápido y minimapa: siempre a la isla (también desde la isla de los dinosaurios)
 export const teleportTo = ([x, z]) => {
   placeCar(x, z);
   useGameStore.setState({ area: "island" });

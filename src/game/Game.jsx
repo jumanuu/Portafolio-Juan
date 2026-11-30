@@ -12,8 +12,8 @@ import TouchControls from "./ui/TouchControls";
 import QuestHud from "./ui/QuestHud";
 import ZonePanel from "./ui/ZonePanel";
 import City from "./world/City";
-import WhitePlain from "./quest/WhitePlain";
-import { PLAIN_SKY } from "./config/quest";
+import DinoIsland from "./dino/DinoIsland";
+import { DINO_SKY } from "./config/dinoIsland";
 import { gameRefs, useGameStore } from "./store/useGameStore";
 import "@fontsource/orbitron/500.css";
 import "@fontsource/orbitron/700.css";
@@ -39,7 +39,7 @@ const releaseFocus = (e) => {
 const Game = ({ onClassic }) => {
   const lowQuality = useGameStore((s) => s.lowQuality);
   const setBloom = useGameStore((s) => s.setBloom);
-  const sky = useGameStore((s) => (s.area === "plain" ? PLAIN_SKY : "#0b0710"));
+  const sky = useGameStore((s) => (s.area === "dino" ? DINO_SKY : "#0b0710"));
   const debug = useMemo(() => new URLSearchParams(window.location.search).has("debug"), []);
 
   // Con ?debug se expone el estado por frame en la consola (window.__game)
@@ -65,7 +65,7 @@ const Game = ({ onClassic }) => {
           <Suspense fallback={null}>
             <Physics gravity={[0, -25, 0]} debug={debug}>
               <City />
-              <WhitePlain />
+              <DinoIsland />
               <Car />
             </Physics>
             <IsometricCamera />

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
 import { Color, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry } from "three";
 import Prop from "./Prop";
+import { useTreeFall } from "./useTreeFall";
 import { getGroundTexture } from "../groundTextures";
 import { city } from "../../config/cityLayout";
 import { groups } from "../../config/collisionGroups";
@@ -34,6 +35,8 @@ const Trees = () => {
   const trunks = useRef(null);
   const canopies = useRef(null);
   const trees = city.trees;
+  // Con turbo se tumban; si no, a alta velocidad el coche sale despedido (crashAt)
+  const hitTree = useTreeFall([trunks, canopies]);
 
   useLayoutEffect(() => {
     const dummy = new Object3D();
@@ -67,7 +70,7 @@ const Trees = () => {
             args={[t.height / 2, 0.3]}
             position={[t.x, t.height / 2, t.z]}
             collisionGroups={groups.building}
-            onCollisionEnter={({ other }) => crashAt(t.x, t.z, other)}
+            onCollisionEnter={(e) => hitTree(e, i, t.x, 0, t.z) || crashAt(t.x, t.z, e.other)}
           />
         ))}
       </RigidBody>

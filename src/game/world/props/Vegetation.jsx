@@ -16,6 +16,7 @@ import { city } from "../../config/cityLayout";
 import { groups } from "../../config/collisionGroups";
 import { groundHeight } from "../../config/islandShape";
 import { crashAt, useGameStore } from "../../store/useGameStore";
+import { useTreeFall } from "./useTreeFall";
 import { getGroundTexture } from "../groundTextures";
 
 const groundY = (x, z) => Math.max(groundHeight(x, z) ?? 0, -0.6);
@@ -157,6 +158,7 @@ const TRUNK_MATERIAL = new MeshStandardMaterial({
 const Palms = ({ palms }) => {
   const trunks = useRef(null);
   const fronds = useRef(null);
+  const hitPalm = useTreeFall([trunks, fronds]);
   const frondMaterial = useMemo(
     () =>
       withSway(
@@ -199,7 +201,7 @@ const Palms = ({ palms }) => {
             args={[1.2, 0.3]}
             position={[p.x, groundY(p.x, p.z) + 1.2, p.z]}
             collisionGroups={groups.building}
-            onCollisionEnter={({ other }) => crashAt(p.x, p.z, other)}
+            onCollisionEnter={(e) => hitPalm(e, i, p.x, groundY(p.x, p.z), p.z) || crashAt(p.x, p.z, e.other)}
           />
         ))}
       </RigidBody>

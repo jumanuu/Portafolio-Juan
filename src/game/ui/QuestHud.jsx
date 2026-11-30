@@ -13,7 +13,7 @@ const format = (text, params) => text.replace(/\{(\w+)\}/g, (_, key) => params[k
 
 // Pista según el estado de la misión
 const hintKey = (area, portal, count, retry) => {
-  if (area === "plain") return "plain";
+  if (area === "dino") return "dino";
   if (portal === "on") return "on";
   if (portal === "charged") return "charged";
   if (portal === "charging") return "charging";
@@ -49,6 +49,8 @@ const QuestHud = () => {
   const area = useGameStore((s) => s.area);
   const toast = useGameStore((s) => s.toast);
   const travelFlash = useGameStore((s) => s.travelFlash);
+  const biteFlash = useGameStore((s) => s.biteFlash);
+  const abyssFlash = useGameStore((s) => s.abyssFlash);
   const [hiddenToast, setHiddenToast] = useState(null);
 
   useEffect(() => {
@@ -116,6 +118,32 @@ const QuestHud = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: [0, 1, 1, 0] }}
             transition={{ duration: 1, times: [0, 0.3, 0.45, 1] }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Mordida del T-Rex: destello rojo */}
+      <AnimatePresence>
+        {biteFlash > 0 && (
+          <motion.div
+            key={biteFlash}
+            className="quest-flash bite"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.6, 0] }}
+            transition={{ duration: 0.55, times: [0, 0.2, 1] }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Kraken: fundido a oscuro mientras arrastra el coche al fondo; se aclara en la playa */}
+      <AnimatePresence>
+        {abyssFlash > 0 && (
+          <motion.div
+            key={abyssFlash}
+            className="quest-flash abyss"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.35, 1, 1, 0] }}
+            transition={{ duration: 4.4, times: [0, 0.15, 0.72, 0.82, 1] }}
           />
         )}
       </AnimatePresence>

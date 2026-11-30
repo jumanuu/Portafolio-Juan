@@ -580,14 +580,43 @@
   animation: none;
 }
 
-.minimap-plain svg {
-  background: rgba(238, 237, 244, 0.85);
+.minimap-dino svg {
+  background: rgba(20, 52, 70, 0.85);
 }
 
-.minimap-plain-floor {
-  fill: #ffffff;
-  stroke: #c9c4dc;
+.minimap-dino-land {
+  fill: #5f8a3e;
+}
+
+.minimap-trail {
+  fill: none;
+  stroke: #b08a5a;
+  stroke-width: 3;
+}
+
+.minimap-volcano {
+  fill: #5a463e;
+}
+
+.minimap-lava {
+  fill: #ff7a2a;
+}
+
+.minimap-kraken {
+  fill: rgba(10, 8, 30, 0.75);
+  stroke: #d04a8a;
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+}
+
+.minimap-trex {
+  fill: #ff3b30;
+  stroke: #ffffff;
   stroke-width: 1.5;
+}
+
+.minimap-trex.chasing {
+  animation: minimap-pulse 0.5s ease-in-out infinite;
 }
 
 @keyframes minimap-pulse {
@@ -682,6 +711,14 @@
   z-index: 40;
   background: #ffffff;
   pointer-events: none;
+}
+
+.quest-flash.bite {
+  background: radial-gradient(circle, rgba(255, 60, 40, 0.55) 0%, rgba(150, 0, 0, 0.95) 100%);
+}
+
+.quest-flash.abyss {
+  background: radial-gradient(circle, rgba(8, 22, 48, 0.85) 0%, #01030a 75%);
 }
 
 .hud-help-quest {

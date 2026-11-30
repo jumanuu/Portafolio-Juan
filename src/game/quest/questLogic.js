@@ -1,11 +1,11 @@
 import { rideHeight } from "../car/rideHeight";
+import { DINO_SPAWN } from "../config/dinoIsland";
 import {
   CHARGE_TIME,
   INSTALL_TIME,
   IGNITE_SPEED,
   ISLAND_RETURN,
   PIECE_IDS,
-  PLAIN_SPAWN,
   PORTAL_COOLDOWN,
   TIDE_RINGS,
 } from "../config/quest";
@@ -108,28 +108,28 @@ export const crossArch = (other) => {
     showToast("portalOn");
     return;
   }
-  if (portal === "on" && now() - portalOnAt > PORTAL_COOLDOWN * 1000) travel("plain");
+  if (portal === "on" && now() - portalOnAt > PORTAL_COOLDOWN * 1000) travel("dino");
 };
 
-// --- Viaje entre la isla y la planicie (con fundido blanco en el HUD)
+// --- Viaje entre la isla y la de los dinosaurios (con fundido blanco en el HUD)
 let travelling = false;
 const travel = (area) => {
   if (travelling) return;
   travelling = true;
   set({ travelFlash: now() });
   setTimeout(() => {
-    if (area === "plain") {
-      placeCar(PLAIN_SPAWN.x, PLAIN_SPAWN.z, PLAIN_SPAWN.yaw);
+    if (area === "dino") {
+      placeCar(DINO_SPAWN.x, DINO_SPAWN.z, DINO_SPAWN.yaw, rideHeight(DINO_SPAWN.x, DINO_SPAWN.z));
     } else {
       placeCar(ISLAND_RETURN.x, ISLAND_RETURN.z, ISLAND_RETURN.yaw, rideHeight(ISLAND_RETURN.x, ISLAND_RETURN.z));
     }
     set({ area, activeZone: null, dismissedZone: null });
-    showToast(area === "plain" ? "arrivedPlain" : "backIsland");
+    showToast(area === "dino" ? "arrivedDino" : "backIsland");
     travelling = false;
   }, 350);
 };
 
-// Portal de vuelta en la planicie
+// Portal de vuelta en la isla de los dinosaurios
 export const crossReturnPortal = (other) => {
   if (isCar(other)) travel("island");
 };

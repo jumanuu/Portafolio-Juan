@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Sparkles } from "@react-three/drei";
 import Alien from "./Alien";
 import BeachSet from "./BeachSet";
@@ -27,18 +27,47 @@ const lowQualityAliens = () => {
   });
 };
 
+// Luces de cada zona: noche neón en la isla, atardecer cálido con los dinosaurios.
+// Siempre son las mismas 3 luces: solo cambian color e intensidad (sin recompilar shaders).
+const LIGHTS = {
+  island: { ambient: ["#6b5b9a", 0.6], sky: "#4a2a8a", ground: "#05030a", hemi: 0.9, sun: ["#b8a8ff", 1.2] },
+  dino: { ambient: ["#ffd8b0", 0.6], sky: "#ffcf96", ground: "#3a4a24", hemi: 0.85, sun: ["#ffe6c2", 1.7] },
+};
+
+const AreaLights = () => {
+  const area = useGameStore((s) => s.area);
+  const ambient = useRef(null);
+  const hemi = useRef(null);
+  const sun = useRef(null);
+  useEffect(() => {
+    const l = LIGHTS[area] ?? LIGHTS.island;
+    ambient.current.color.set(l.ambient[0]);
+    ambient.current.intensity = l.ambient[1];
+    hemi.current.color.set(l.sky);
+    hemi.current.groundColor.set(l.ground);
+    hemi.current.intensity = l.hemi;
+    sun.current.color.set(l.sun[0]);
+    sun.current.intensity = l.sun[1];
+  }, [area]);
+  return (
+    <>
+      <ambientLight ref={ambient} intensity={0.6} color="#6b5b9a" />
+      <hemisphereLight ref={hemi} args={["#4a2a8a", "#05030a", 0.9]} />
+      <directionalLight ref={sun} position={[20, 40, 10]} intensity={1.2} color="#b8a8ff" />
+    </>
+  );
+};
+
 const City = () => {
   const lowQuality = useGameStore((s) => s.lowQuality);
   const aliens = useMemo(() => (lowQuality ? lowQualityAliens() : city.aliens), [lowQuality]);
-  // En la planicie blanca la isla no se dibuja (las luces quedan fuera del grupo
-  // para que el número de luces no cambie y no se recompilen los shaders)
+  // En la isla de los dinosaurios esta isla no se dibuja (las luces quedan fuera
+  // del grupo para que el número de luces no cambie y no se recompilen los shaders)
   const visible = useGameStore((s) => s.area === "island");
 
   return (
     <>
-      <ambientLight intensity={0.6} color="#6b5b9a" />
-      <hemisphereLight args={["#4a2a8a", "#05030a", 0.9]} />
-      <directionalLight position={[20, 40, 10]} intensity={1.2} color="#b8a8ff" />
+      <AreaLights />
 
       <group visible={visible}>
         <Ground />

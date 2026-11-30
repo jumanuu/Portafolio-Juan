@@ -12,7 +12,17 @@ import {
   SHORE_OUTLINE,
   SKILLS_CENTER,
 } from "../config/islandShape";
-import { PIECES, PLAIN_CENTER, PLAIN_PORTAL, PLAIN_RADIUS, PORTAL_POS, TIDE_RINGS } from "../config/quest";
+import {
+  DINO_CENTER,
+  DINO_LAND_OUTLINE,
+  DINO_PORTAL,
+  DINO_SHORE_OUTLINE,
+  KRAKEN,
+  SPUR,
+  TRAIL,
+  VOLCANO,
+} from "../config/dinoIsland";
+import { PIECES, PORTAL_POS, TIDE_RINGS } from "../config/quest";
 import { getZoneTitle, zones } from "../config/zones";
 import { gameRefs, teleportTo, useGameStore } from "../store/useGameStore";
 
@@ -25,7 +35,12 @@ const SHORE = toPoints(SHORE_OUTLINE);
 const LAND = toPoints(LAND_OUTLINE);
 const MICRO_SHORE = toPoints(MICRO_SHORE_OUTLINE);
 const MICRO_LAND = toPoints(MICRO_LAND_OUTLINE);
-const PLAIN_VIEW = PLAIN_RADIUS + 4;
+const DINO_VIEW = 232; // la isla y el mar hasta la fosa del kraken
+const DINO_MARK = DINO_VIEW / 132; // marcadores más grandes: el mapa abarca más
+const DINO_SHORE = toPoints(DINO_SHORE_OUTLINE);
+const DINO_LAND = toPoints(DINO_LAND_OUTLINE);
+const DINO_TRAIL = toPoints(TRAIL);
+const DINO_SPUR = toPoints(SPUR);
 const ROAD_LINES = ROADS.map((road) => ({
   id: road.id,
   closed: road.closed,
@@ -36,6 +51,7 @@ const Minimap = () => {
   const { language } = useLanguage();
   const t = translations[language];
   const car = useRef(null);
+  const trex = useRef(null);
   const area = useGameStore((s) => s.area);
   const allPieces = useGameStore((s) => s.pieces.length === PIECES.length);
   const charging = useGameStore((s) => s.portal === "charging");
@@ -52,6 +68,12 @@ const Minimap = () => {
         const angle = (Math.atan2(Math.cos(yaw), Math.sin(yaw)) * 180) / Math.PI;
         car.current.setAttribute("transform", `translate(${p.x.toFixed(2)} ${p.z.toFixed(2)}) rotate(${angle.toFixed(1)})`);
       }
+      const rex = gameRefs.dino.trex;
+      if (rex && trex.current) {
+        trex.current.setAttribute("cx", rex.x.toFixed(1));
+        trex.current.setAttribute("cy", rex.z.toFixed(1));
+        trex.current.classList.toggle("chasing", rex.chasing);
+      }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
@@ -65,21 +87,29 @@ const Minimap = () => {
     }
   };
 
-  const carMarker = (
+  const carMarker = (scale = 1) => (
     <g ref={car}>
-      <polygon points="8,0 -5.5,-5 -3,0 -5.5,5" className="minimap-car" />
+      <polygon points="8,0 -5.5,-5 -3,0 -5.5,5" className="minimap-car" transform={scale === 1 ? undefined : `scale(${scale})`} />
     </g>
   );
 
-  // En la planicie blanca: el disco, el portal de vuelta y el coche
-  if (area === "plain") {
+  // En la isla de los dinosaurios: la isla, el sendero, el volcán, el portal de
+  // vuelta, el T-Rex (rojo) y el coche
+  if (area === "dino") {
     return (
-      <div className="minimap minimap-plain" aria-label={t.game.quest.hints.plain}>
-        <svg viewBox={`${-PLAIN_VIEW} ${-PLAIN_VIEW} ${PLAIN_VIEW * 2} ${PLAIN_VIEW * 2}`}>
-          <g transform={`rotate(45) translate(${-PLAIN_CENTER[0]} ${-PLAIN_CENTER[1]})`}>
-            <circle cx={PLAIN_CENTER[0]} cy={PLAIN_CENTER[1]} r={PLAIN_RADIUS} className="minimap-plain-floor" />
-            <circle cx={PLAIN_PORTAL[0]} cy={PLAIN_PORTAL[1]} r={7} className="minimap-portal on" />
-            {carMarker}
+      <div className="minimap minimap-dino" aria-label={t.game.quest.hints.dino}>
+        <svg viewBox={`${-DINO_VIEW} ${-DINO_VIEW} ${DINO_VIEW * 2} ${DINO_VIEW * 2}`}>
+          <g transform={`rotate(45) translate(${-DINO_CENTER[0]} ${-DINO_CENTER[1]})`}>
+            <polygon points={DINO_SHORE} className="minimap-sand" />
+            <polygon points={DINO_LAND} className="minimap-dino-land" />
+            <polygon points={DINO_TRAIL} className="minimap-trail" />
+            <polyline points={DINO_SPUR} className="minimap-trail" />
+            <circle cx={VOLCANO.center[0]} cy={VOLCANO.center[1]} r={VOLCANO.radius} className="minimap-volcano" />
+            <circle cx={VOLCANO.center[0]} cy={VOLCANO.center[1]} r={VOLCANO.crater} className="minimap-lava" />
+            <circle cx={KRAKEN.center[0]} cy={KRAKEN.center[1]} r={KRAKEN.radius} className="minimap-kraken" />
+            <circle cx={DINO_PORTAL[0]} cy={DINO_PORTAL[1]} r={6 * DINO_MARK} className="minimap-portal on" />
+            <circle ref={trex} cx={TRAIL[0][0]} cy={TRAIL[0][1]} r={5 * DINO_MARK} className="minimap-trex" />
+            {carMarker(DINO_MARK)}
           </g>
         </svg>
       </div>
@@ -156,7 +186,7 @@ const Minimap = () => {
                 className={`minimap-ring ${ringsDone.includes(r.index) ? "done" : ""}`}
               />
             ))}
-          {carMarker}
+          {carMarker()}
         </g>
       </svg>
     </div>

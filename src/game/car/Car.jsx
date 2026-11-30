@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { CoefficientCombineRule, RigidBody, RoundCuboidCollider, useBeforePhysicsStep } from "@react-three/rapier";
 import CarModel from "./CarModel";
 import Bubbles from "./Bubbles";
+import Sparks from "./Sparks";
 import Splash from "./Splash";
 import { useCarControls } from "./useCarControls";
 import { CAR_SPAWN, nearestRoadPoint } from "../config/cityLayout";
@@ -16,7 +17,7 @@ import {
   shoreDistance,
   WATER_LEVEL,
 } from "../config/islandShape";
-import { distToPlain, inPlain, PLAIN_CENTER, PLAIN_LIMIT, PLAIN_SPAWN } from "../config/quest";
+import { DINO_CENTER, DINO_SEA_LIMIT, DINO_SPAWN, dinoShoreDistance, inDinoWorld } from "../config/dinoIsland";
 import { groups } from "../config/collisionGroups";
 import { detectImpact, gameRefs, placeCar, recordCarVelocity, useGameStore } from "../store/useGameStore";
 
@@ -48,6 +49,11 @@ const MICRO_SEA_LIMIT = MICRO_BEACH + 16;
 // sin control y una voltereta del modelo alrededor de su centro
 const CRASH_GRAVITY = 24;
 const FLIP_PIVOT = 0.5; // altura del centro de la voltereta sobre el origen del modelo
+// El kraken atrapa el coche (gameRefs.kraken): lo sacude, lo lleva al centro de
+// la fosa hundiéndolo hasta GRAB_DEPTH y luego reaparece en la playa
+const GRAB_HOLD = 0.6;
+const GRAB_SINK = 2.6;
+const GRAB_DEPTH = -30;
 
 // Anula la parte de la velocidad que aleja de (cx, cz)
 const stopLeaving = (next, pos, cx, cz) => {
@@ -63,10 +69,11 @@ const stopLeaving = (next, pos, cx, cz) => {
   }
 };
 
-// Punto de reaparición: en la planicie, su salida; en la isla, la carretera más cercana
+// Punto de reaparición: en la isla de los dinosaurios, delante del portal; en la
+// isla, la carretera más cercana
 const respawn = (pos, yaw) => {
-  if (useGameStore.getState().area === "plain") {
-    placeCar(PLAIN_SPAWN.x, PLAIN_SPAWN.z, PLAIN_SPAWN.yaw);
+  if (useGameStore.getState().area === "dino") {
+    placeCar(DINO_SPAWN.x, DINO_SPAWN.z, DINO_SPAWN.yaw, rideHeight(DINO_SPAWN.x, DINO_SPAWN.z));
     return;
   }
   const [x, z] = nearestRoadPoint(pos.x, pos.z);
@@ -112,8 +119,39 @@ const Car = () => {
     const input = readControls(yaw);
     const pos = rb.translation();
 
+    const grab = gameRefs.kraken;
+    if (grab) {
+      grab.t += dt;
+      let tx = grab.sx;
+      let ty = grab.sy;
+      let tz = grab.sz;
+      if (grab.t < GRAB_HOLD) {
+        // Lo sacude en el sitio
+        tx += Math.sin(grab.t * 40) * 0.25;
+        ty += Math.sin((grab.t / GRAB_HOLD) * Math.PI) * 0.8;
+        tz += Math.cos(grab.t * 36) * 0.25;
+      } else {
+        const k = Math.min(1, (grab.t - GRAB_HOLD) / GRAB_SINK);
+        const e = k * k * (3 - 2 * k);
+        tx += (grab.cx - grab.sx) * e;
+        tz += (grab.cz - grab.sz) * e;
+        ty += (GRAB_DEPTH - grab.sy) * Math.pow(k, 1.4);
+      }
+      rb.setTranslation({ x: tx, y: ty, z: tz }, true);
+      rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      rb.setAngvel({ x: 0, y: grab.t < GRAB_HOLD ? 0 : 3, z: 0 }, true);
+      gameRefs.water.inWater = true;
+      gameRefs.water.submerged = true;
+      gameRefs.lastVelocity = { x: 0, y: 0, z: 0 };
+      gameRefs.heading = yaw;
+      gameRefs.boost = false;
+      drive.current = { steer: 0, throttle: 0, boost: false, forward: 0 };
+      if (grab.t > GRAB_HOLD + GRAB_SINK + 0.3) respawn(pos, yaw);
+      return;
+    }
+
     if (pos.y < -10) {
-      if (useGameStore.getState().area === "plain") respawn(pos, yaw);
+      if (useGameStore.getState().area === "dino") respawn(pos, yaw);
       else placeCar(CAR_SPAWN.x, CAR_SPAWN.z, CAR_SPAWN.yaw);
       return;
     }
@@ -162,9 +200,30 @@ const Car = () => {
         gameRefs.lastVelocity = flying;
         recordCarVelocity(flying);
         gameRefs.heading = yaw;
+        gameRefs.boost = false;
         drive.current = { steer: 0, throttle: 0, boost: false, forward: 0 };
         return;
       }
+    }
+    const spin = gameRefs.spin;
+    if (spin) {
+      // Trompo tras el coletazo del anquilosaurio: desliza y gira sin control
+      spin.t += dt;
+      const damp = Math.exp(-2.4 * dt);
+      spin.vx *= damp;
+      spin.vz *= damp;
+      const left = Math.max(0, 1 - spin.t / spin.duration);
+      const vy = Math.max(-HOVER_MAX_VY, Math.min(HOVER_MAX_VY, (ride - pos.y) * HOVER_SPRING));
+      const sliding = { x: spin.vx, y: vy, z: spin.vz };
+      rb.setLinvel(sliding, true);
+      rb.setAngvel({ x: 0, y: spin.rate * (0.25 + 0.75 * left), z: 0 }, true);
+      gameRefs.lastVelocity = sliding;
+      recordCarVelocity(sliding);
+      gameRefs.heading = yaw;
+      gameRefs.boost = false;
+      drive.current = { steer: 0, throttle: 0, boost: false, forward: 0 };
+      if (spin.t >= spin.duration) gameRefs.spin = null;
+      return;
     }
     let forward = v.x * fx + v.z * fz;
     let lateral = v.x * rx + v.z * rz;
@@ -194,17 +253,16 @@ const Car = () => {
     const vy = Math.max(-HOVER_MAX_VY, Math.min(HOVER_MAX_VY, (ride - pos.y) * HOVER_SPRING));
     const next = { x: fx * forward + rx * lateral, y: vy, z: fz * forward + rz * lateral };
     // Mar abierto: lejos de las dos islas se anula la velocidad que aleja de la más cercana
-    if (inWater) {
+    if (inDinoWorld(pos.x, pos.z)) {
+      // Mar alrededor de la isla de los dinosaurios
+      if (-dinoShoreDistance(pos.x, pos.z) > DINO_SEA_LIMIT) stopLeaving(next, pos, DINO_CENTER[0], DINO_CENTER[1]);
+    } else if (inWater) {
       const mainOut = -shoreDistance(pos.x, pos.z) - SEA_LIMIT;
       const microOut = -microShoreDistance(pos.x, pos.z) - MICRO_SEA_LIMIT;
       if (mainOut > 0 && microOut > 0) {
         if (mainOut < microOut) stopLeaving(next, pos, ISLAND_CENTER[0], ISLAND_CENTER[1]);
         else stopLeaving(next, pos, MICRO_CENTER[0], MICRO_CENTER[1]);
       }
-    }
-    // Borde de la planicie blanca
-    if (inPlain(pos.x, pos.z) && distToPlain(pos.x, pos.z) > PLAIN_LIMIT) {
-      stopLeaving(next, pos, PLAIN_CENTER[0], PLAIN_CENTER[1]);
     }
     rb.setLinvel(next, true);
     const steerFactor = Math.min(Math.abs(forward) / 5, 1) * (forward < 0 ? -1 : 1);
@@ -213,6 +271,7 @@ const Car = () => {
     gameRefs.lastVelocity = next;
     recordCarVelocity(next);
     gameRefs.heading = yaw;
+    gameRefs.boost = input.boost && input.throttle > 0;
     drive.current = { steer: input.steer, throttle: input.throttle, boost: input.boost, forward };
   });
 
@@ -272,6 +331,7 @@ const Car = () => {
       <CarModel ref={model} glow={glow} />
     </RigidBody>
     <Splash />
+    <Sparks />
     <Bubbles />
     </>
   );

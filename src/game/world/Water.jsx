@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from "three";
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { city, MAP_HALF } from "../config/cityLayout";
 import { groups } from "../config/collisionGroups";
@@ -18,35 +18,9 @@ import {
   WATER_LEVEL,
 } from "../config/islandShape";
 import { getEdgeMaterial } from "./materials";
+import { getWaterMaterial, waterUniforms } from "./waterMaterial";
 
 const WATER_SIZE = MAP_HALF * 2 + 360;
-const uniforms = { uTime: { value: 0 } };
-
-// Agua: plano oscuro con oleaje suave (desplazamiento de vértices en el shader)
-const createWaterMaterial = () => {
-  const material = new MeshStandardMaterial({
-    color: "#0b4a72",
-    emissive: new Color("#0f6f9f"),
-    emissiveIntensity: 0.32,
-    roughness: 0.18,
-    metalness: 0.55,
-    transparent: true,
-    opacity: 0.58,
-  });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uniforms.uTime;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        transformed.z += sin(wp.x * 0.18 + uTime * 1.1) * 0.08 + cos(wp.z * 0.23 + uTime * 0.8) * 0.07;`
-      );
-  };
-  return material;
-};
-
 // Línea de espuma donde la arena entra en el agua
 const foamGeometry = () => {
   const t = (WATER_LEVEL / -SHORE_DEPTH) * BEACH_WIDTH; // distancia desde la hierba
@@ -135,11 +109,11 @@ const Pier = () => {
 };
 
 const Water = () => {
-  const material = useMemo(() => createWaterMaterial(), []);
+  const material = getWaterMaterial();
   const foam = useMemo(() => foamGeometry(), []);
 
   useFrame((state) => {
-    uniforms.uTime.value = state.clock.elapsedTime;
+    waterUniforms.uTime.value = state.clock.elapsedTime;
   });
 
   return (
