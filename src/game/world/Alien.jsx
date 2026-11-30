@@ -1,8 +1,10 @@
-import { memo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CylinderCollider, RigidBody, useRapier } from "@react-three/rapier";
-import { CapsuleGeometry, MeshStandardMaterial, OctahedronGeometry, Quaternion, SphereGeometry, Vector3 } from "three";
-import { MAP_HALF, ROAD_LINES, isBlocked, nearestRoadPoint } from "../config/cityLayout";
+import { CapsuleGeometry, Euler, MeshStandardMaterial, OctahedronGeometry, Quaternion, SphereGeometry, Vector3 } from "three";
+import CritterModel from "./critterModel";
+import { city, MAP_HALF, isBlocked, nearestRoadPoint } from "../config/cityLayout";
+import { groundHeight } from "../config/islandShape";
 import { groups } from "../config/collisionGroups";
 import { gameRefs, getImpactVelocity } from "../store/useGameStore";
 import { getNeonMaterial, neon } from "./materials";
@@ -42,17 +44,39 @@ const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) 
 const tmpQuat = new Quaternion();
 const forwardVec = new Vector3();
 
+const groundY = (x, z) => Math.max(groundHeight(x, z) ?? 0, -0.6);
+
+// Índice del punto de un camino más cercano a (x, z)
+const nearestPathIndex = (path, x, z) => {
+  let best = 0;
+  let bestD = Infinity;
+  path.points.forEach(([px, pz], i) => {
+    const d = (px - x) ** 2 + (pz - z) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+};
+
 const pickTarget = (data, st) => {
   if (data.mode === "road") {
-    const [i, j] = st.node;
-    const options = [
-      [i + 1, j],
-      [i - 1, j],
-      [i, j + 1],
-      [i, j - 1],
-    ].filter(([a, b]) => a >= 0 && b >= 0 && a < ROAD_LINES.length && b < ROAD_LINES.length);
-    st.node = options[Math.floor(Math.random() * options.length)];
-    st.target = [ROAD_LINES[st.node[0]] + data.lane[0], ROAD_LINES[st.node[1]] + data.lane[1]];
+    // Avanza al siguiente punto de la acera; en un camino abierto da la vuelta al final
+    const path = city.paths[data.path];
+    const n = path.points.length;
+    let next = st.idx + st.dir;
+    if (path.closed) next = (next + n) % n;
+    else if (next < 0 || next >= n) {
+      st.dir = -st.dir;
+      next = st.idx + st.dir;
+    }
+    st.idx = next;
+    st.target = [...path.points[next]];
+    return;
+  }
+  if (data.mode === "rest") {
+    st.target = [data.towel.x, data.towel.z];
     return;
   }
   const angle = Math.random() * Math.PI * 2;
@@ -106,16 +130,26 @@ const Alien = ({ data }) => {
   const stars = useRef(null);
   const st = useRef(null);
   const { rapier } = useRapier();
+  // Aliens de playa: tumbados boca arriba sobre la toalla, con la cabeza hacia tierra
+  const rest = useMemo(() => {
+    if (data.mode !== "rest") return null;
+    const { x, z, yaw } = data.towel;
+    return {
+      y: groundY(x, z) + 0.3 * data.scale,
+      quat: new Quaternion().setFromEuler(new Euler(-Math.PI / 2, yaw + Math.PI, 0, "YXZ")),
+    };
+  }, [data]);
 
   const ensureState = () => {
     if (!st.current) {
       st.current = {
-        mode: "walking",
+        mode: data.mode === "rest" ? "resting" : "walking",
         timer: 0,
         pause: Math.random() * 2,
         pos: { x: data.start[0], z: data.start[1] },
         yaw: Math.random() * Math.PI * 2,
-        node: data.node ? [...data.node] : null,
+        idx: data.idx ?? 0,
+        dir: data.dir ?? 1,
         target: [...data.start],
         from: new Vector3(),
         fromQ: new Quaternion(),
@@ -132,11 +166,12 @@ const Alien = ({ data }) => {
     s.timer = 0;
     s.pause = 0.3 + Math.random();
     if (data.mode === "road") {
-      // Vuelve a la intersección más cercana para seguir caminando por la calle
-      const closest = (v) =>
-        ROAD_LINES.reduce((best, r, idx) => (Math.abs(r - v) < Math.abs(ROAD_LINES[best] - v) ? idx : best), 0);
-      s.node = [closest(s.pos.x), closest(s.pos.z)];
-      s.target = [ROAD_LINES[s.node[0]] + data.lane[0], ROAD_LINES[s.node[1]] + data.lane[1]];
+      // Vuelve al punto más cercano de su acera para seguir caminando
+      const path = city.paths[data.path];
+      s.idx = nearestPathIndex(path, s.pos.x, s.pos.z);
+      s.target = [...path.points[s.idx]];
+    } else if (data.mode === "rest") {
+      s.target = [data.towel.x, data.towel.z];
     } else {
       s.target = [...data.home.center];
     }
@@ -185,6 +220,7 @@ const Alien = ({ data }) => {
     s.yaw = yaw;
     yawQuat(yaw, s.toQ);
     s.to = [tx, tz];
+    s.toY = groundY(tx, tz);
     s.upT = 0;
     s.mode = "gettingUp";
   };
@@ -203,7 +239,9 @@ const Alien = ({ data }) => {
       const dx = s.target[0] - s.pos.x;
       const dz = s.target[1] - s.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.25) {
+      if (dist < 0.25 && data.mode === "rest") {
+        s.mode = "resting";
+      } else if (dist < 0.25) {
         s.pause -= dt;
         if (s.pause <= 0) {
           pickTarget(data, s);
@@ -217,8 +255,12 @@ const Alien = ({ data }) => {
         legSwing = Math.sin(t * 7 * data.speed) * 0.6;
         armSwing = -legSwing * 0.6;
       }
-      rb.setNextKinematicTranslation({ x: s.pos.x, y: Math.abs(legSwing) * 0.06, z: s.pos.z });
+      rb.setNextKinematicTranslation({ x: s.pos.x, y: groundY(s.pos.x, s.pos.z) + Math.abs(legSwing) * 0.06, z: s.pos.z });
       rb.setNextKinematicRotation(yawQuat(s.yaw, tmpQuat));
+    } else if (s.mode === "resting") {
+      const breathe = Math.sin(t * 1.6);
+      rb.setNextKinematicTranslation({ x: data.towel.x, y: rest.y + breathe * 0.01, z: data.towel.z });
+      rb.setNextKinematicRotation(rest.quat);
     } else if (s.mode === "knocked") {
       const p = rb.translation();
       if (p.y < -8 || Math.abs(p.x) > MAP_HALF + 6 || Math.abs(p.z) > MAP_HALF + 6) {
@@ -239,7 +281,7 @@ const Alien = ({ data }) => {
       const e = 1 - Math.pow(1 - s.upT, 3);
       const x = s.from.x + (s.to[0] - s.from.x) * e;
       const z = s.from.z + (s.to[1] - s.from.z) * e;
-      const y = s.from.y * (1 - e) + Math.sin(Math.PI * e) * 0.6;
+      const y = s.from.y * (1 - e) + s.toY * e + Math.sin(Math.PI * e) * 0.6;
       rb.setNextKinematicTranslation({ x, y, z });
       rb.setNextKinematicRotation(tmpQuat.copy(s.fromQ).slerp(s.toQ, e));
       if (s.upT >= 1) {
@@ -249,7 +291,7 @@ const Alien = ({ data }) => {
         if (stars.current) stars.current.visible = true;
       }
     } else if (s.mode === "dizzy") {
-      rb.setNextKinematicTranslation({ x: s.pos.x, y: 0, z: s.pos.z });
+      rb.setNextKinematicTranslation({ x: s.pos.x, y: groundY(s.pos.x, s.pos.z), z: s.pos.z });
       s.yaw += Math.sin(t * 6) * dt * 1.5;
       rb.setNextKinematicRotation(yawQuat(s.yaw, tmpQuat));
       armSwing = Math.sin(t * 5) * 0.4;
@@ -261,7 +303,18 @@ const Alien = ({ data }) => {
     if (legR.current) legR.current.rotation.x = -legSwing;
     if (armL.current) armL.current.rotation.x = armSwing;
     if (armR.current) armR.current.rotation.x = -armSwing;
+    if (s.mode === "resting" && data.kind !== "critter") {
+      // Un brazo detrás de la cabeza y el otro sobre la barriga, respirando
+      if (armL.current) armL.current.rotation.set(-2.7, 0, 0.6);
+      if (armR.current) armR.current.rotation.set(-0.4 + Math.sin(t * 1.6) * 0.08, 0, -0.5);
+    } else if (armL.current && data.kind !== "critter") {
+      armL.current.rotation.z = 0.35;
+      armR.current.rotation.z = -0.35;
+    }
   });
+
+  const critter = data.kind === "critter";
+  const Model = critter ? CritterModel : AlienModel;
 
   return (
     <RigidBody
@@ -272,8 +325,8 @@ const Alien = ({ data }) => {
       canSleep={false}
     >
       <CapsuleCollider
-        args={[0.35, 0.35]}
-        position={[0, 0.7, 0]}
+        args={critter ? [0.3, 0.3] : [0.35, 0.35]}
+        position={[0, critter ? 0.5 : 0.7, 0]}
         density={0.6}
         friction={0.8}
         restitution={0.35}
@@ -286,7 +339,7 @@ const Alien = ({ data }) => {
         collisionGroups={groups.sensor}
         onIntersectionEnter={handleHit}
       />
-      <AlienModel data={data} legLRef={legL} legRRef={legR} armLRef={armL} armRRef={armR} starsRef={stars} />
+      <Model data={data} legLRef={legL} legRRef={legR} armLRef={armL} armRRef={armR} starsRef={stars} />
     </RigidBody>
   );
 };

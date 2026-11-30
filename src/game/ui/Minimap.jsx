@@ -2,17 +2,45 @@ import { useEffect, useRef } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { translations } from "../../data/translations";
 import { city, MAP_HALF } from "../config/cityLayout";
-import { getZoneTitle, HUB, zones } from "../config/zones";
-import { gameRefs, teleportTo } from "../store/useGameStore";
+import {
+  LAND_OUTLINE,
+  MICRO_LAND_OUTLINE,
+  MICRO_SHORE_OUTLINE,
+  MOAT_INNER,
+  MOAT_OUTER,
+  ROADS,
+  SHORE_OUTLINE,
+  SKILLS_CENTER,
+} from "../config/islandShape";
+import { PIECES, PLAIN_CENTER, PLAIN_PORTAL, PLAIN_RADIUS, PORTAL_POS, TIDE_RINGS } from "../config/quest";
+import { getZoneTitle, zones } from "../config/zones";
+import { gameRefs, teleportTo, useGameStore } from "../store/useGameStore";
 
 // El mapa se rota 45° para coincidir con la vista isométrica:
 // en pantalla, "arriba" es (-x, -z) y "derecha" es (+x, -z).
-const VIEW = MAP_HALF * Math.SQRT2 + 4;
+const VIEW = MAP_HALF + 4;
+
+const toPoints = (pts) => pts.map(([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`).join(" ");
+const SHORE = toPoints(SHORE_OUTLINE);
+const LAND = toPoints(LAND_OUTLINE);
+const MICRO_SHORE = toPoints(MICRO_SHORE_OUTLINE);
+const MICRO_LAND = toPoints(MICRO_LAND_OUTLINE);
+const PLAIN_VIEW = PLAIN_RADIUS + 4;
+const ROAD_LINES = ROADS.map((road) => ({
+  id: road.id,
+  closed: road.closed,
+  points: toPoints(road.points.filter((_, i) => i % 3 === 0 || i === road.points.length - 1)),
+}));
 
 const Minimap = () => {
   const { language } = useLanguage();
   const t = translations[language];
   const car = useRef(null);
+  const area = useGameStore((s) => s.area);
+  const allPieces = useGameStore((s) => s.pieces.length === PIECES.length);
+  const charging = useGameStore((s) => s.portal === "charging");
+  const ringsDone = useGameStore((s) => s.ringsDone);
+  const portalOn = useGameStore((s) => s.portal === "on");
 
   useEffect(() => {
     let frame;
@@ -37,30 +65,62 @@ const Minimap = () => {
     }
   };
 
+  const carMarker = (
+    <g ref={car}>
+      <polygon points="8,0 -5.5,-5 -3,0 -5.5,5" className="minimap-car" />
+    </g>
+  );
+
+  // En la planicie blanca: el disco, el portal de vuelta y el coche
+  if (area === "plain") {
+    return (
+      <div className="minimap minimap-plain" aria-label={t.game.quest.hints.plain}>
+        <svg viewBox={`${-PLAIN_VIEW} ${-PLAIN_VIEW} ${PLAIN_VIEW * 2} ${PLAIN_VIEW * 2}`}>
+          <g transform={`rotate(45) translate(${-PLAIN_CENTER[0]} ${-PLAIN_CENTER[1]})`}>
+            <circle cx={PLAIN_CENTER[0]} cy={PLAIN_CENTER[1]} r={PLAIN_RADIUS} className="minimap-plain-floor" />
+            <circle cx={PLAIN_PORTAL[0]} cy={PLAIN_PORTAL[1]} r={7} className="minimap-portal on" />
+            {carMarker}
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <div className="minimap" aria-label={t.game.fastTravel}>
       <svg viewBox={`${-VIEW} ${-VIEW} ${VIEW * 2} ${VIEW * 2}`}>
         <g transform="rotate(45)">
-          <rect
-            x={-MAP_HALF}
-            y={-MAP_HALF}
-            width={MAP_HALF * 2}
-            height={MAP_HALF * 2}
-            className="minimap-ground"
+          <polygon points={SHORE} className="minimap-sand" />
+          <polygon points={LAND} className="minimap-ground" />
+          <polygon points={MICRO_SHORE} className="minimap-sand" />
+          <polygon points={MICRO_LAND} className="minimap-ground" />
+          <line
+            x1={city.pier.x}
+            y1={city.pier.z}
+            x2={city.pier.x + Math.sin(city.pier.yaw) * city.pier.length}
+            y2={city.pier.z + Math.cos(city.pier.yaw) * city.pier.length}
+            className="minimap-pier"
           />
-          {city.blocks
-            .filter((b) => !b.plaza)
-            .map((b) => (
-              <rect
-                key={`${b.cx}:${b.cz}`}
-                x={b.x0}
-                y={b.z0}
-                width={b.x1 - b.x0}
-                height={b.z1 - b.z0}
-                className={b.kind === "park" ? "minimap-park" : "minimap-block"}
-              />
-            ))}
-          <circle cx={HUB.position[0]} cy={HUB.position[1]} r={4.5} className="minimap-hub" />
+          <circle
+            cx={SKILLS_CENTER[0]}
+            cy={SKILLS_CENTER[1]}
+            r={(MOAT_INNER + MOAT_OUTER) / 2}
+            strokeWidth={MOAT_OUTER - MOAT_INNER}
+            className="minimap-moat"
+          />
+          {city.greenPatches.map((p) => (
+            <circle key={p.center.join()} cx={p.center[0]} cy={p.center[1]} r={p.radius} className="minimap-park" />
+          ))}
+          {city.buildings.map((b) => (
+            <rect key={b.id} x={b.x - b.w / 2} y={b.z - b.d / 2} width={b.w} height={b.d} className="minimap-block" />
+          ))}
+          {ROAD_LINES.map((road) =>
+            road.closed ? (
+              <polygon key={road.id} points={road.points} className="minimap-road" />
+            ) : (
+              <polyline key={road.id} points={road.points} className="minimap-road" />
+            )
+          )}
           {zones.map((zone) => (
             <circle
               key={zone.id}
@@ -79,9 +139,24 @@ const Minimap = () => {
               <title>{getZoneTitle(zone.id, t)}</title>
             </circle>
           ))}
-          <g ref={car}>
-            <polygon points="8,0 -5.5,-5 -3,0 -5.5,5" className="minimap-car" />
-          </g>
+          {/* Portal de la micro isla: late cuando ya se tienen las 5 piezas */}
+          <circle
+            cx={PORTAL_POS[0]}
+            cy={PORTAL_POS[2]}
+            r={6}
+            className={`minimap-portal ${portalOn ? "on" : allPieces ? "ready" : ""}`}
+          />
+          {charging &&
+            TIDE_RINGS.map((r) => (
+              <circle
+                key={r.index}
+                cx={r.x}
+                cy={r.z}
+                r={3.5}
+                className={`minimap-ring ${ringsDone.includes(r.index) ? "done" : ""}`}
+              />
+            ))}
+          {carMarker}
         </g>
       </svg>
     </div>

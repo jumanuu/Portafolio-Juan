@@ -2,6 +2,45 @@
   margin-bottom: 25px;
 }
 
+.experience-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.experience-period {
+  color: #00f0ff;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+}
+
+.experience-role {
+  color: #cfc7ff;
+  margin: 4px 0 8px;
+}
+
+.experience-points {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.experience-points li {
+  position: relative;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+
+.experience-points li::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  color: #b88cff;
+}
+
 @media (max-width: 768px) {
   .experience {
     margin-bottom: 20px;

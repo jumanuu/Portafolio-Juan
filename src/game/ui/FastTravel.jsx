@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from "framer-motion";
 import { Navigation } from "lucide-react";
-import { CAR_SPAWN } from "../config/cityLayout";
-import { getZoneTitle, HUB, zones } from "../config/zones";
+import { getZoneTitle, zones } from "../config/zones";
 import { teleportTo } from "../store/useGameStore";
 
-const DESTINATIONS = [{ id: HUB.id, color: "#f1eaff", position: [CAR_SPAWN.x, CAR_SPAWN.z] }, ...zones];
+// Las 6 secciones de la isla, en el orden del recorrido
+const DESTINATIONS = zones;
 
 const FastTravel = ({ t }) => {
   const [open, setOpen] = useState(false);

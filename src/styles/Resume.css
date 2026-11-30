@@ -1,0 +1,46 @@
+/* Habilidades y educación (versión clásica y paneles del modo juego) */
+.skills-groups,
+.education-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.skills-group h4,
+.education-extra h4 {
+  margin-bottom: 8px;
+  color: #f1eaff;
+}
+
+.skills-tags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skills-tags li {
+  padding: 5px 12px;
+  border: 1px solid rgba(184, 140, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(42, 35, 64, 0.6);
+  color: #e6dfff;
+  font-size: 0.85rem;
+}
+
+.education-item {
+  padding-left: 14px;
+  border-left: 2px solid #b88cff;
+}
+
+.education-item p {
+  color: #cfc7ff;
+  margin-top: 4px;
+}
+
+.education-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}

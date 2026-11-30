@@ -2,14 +2,31 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
 import { Color, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry } from "three";
 import Prop from "./Prop";
+import { getGroundTexture } from "../groundTextures";
 import { city } from "../../config/cityLayout";
 import { groups } from "../../config/collisionGroups";
-import { useGameStore } from "../../store/useGameStore";
+import { crashAt, useGameStore } from "../../store/useGameStore";
 
 const TRUNK = new CylinderGeometry(0.1, 0.22, 1, 7);
 const CANOPY = new SphereGeometry(1, 14, 10);
-const TRUNK_MATERIAL = new MeshStandardMaterial({ color: "#2a1d40", roughness: 0.7 });
-const CANOPY_MATERIAL = new MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.9 });
+// Corteza en los troncos y hojas en las copas (la copa toma el color neón de
+// cada árbol: la textura de hojas es gris y solo marca luces y sombras)
+const BARK = getGroundTexture("bark", [2, 3]);
+const TRUNK_MATERIAL = new MeshStandardMaterial({
+  map: BARK,
+  color: "#9a86b0",
+  emissiveMap: BARK,
+  emissive: "#6a5080",
+  emissiveIntensity: 0.25,
+  roughness: 0.9,
+});
+const CANOPY_MATERIAL = new MeshBasicMaterial({
+  map: getGroundTexture("leaves", [2, 1]),
+  color: "#ffffff",
+  toneMapped: false,
+  transparent: true,
+  opacity: 0.92,
+});
 
 // Árboles alienígenas de los parques: troncos y copas en dos InstancedMesh,
 // y todos los troncos como colliders de un único cuerpo fijo.
@@ -50,6 +67,7 @@ const Trees = () => {
             args={[t.height / 2, 0.3]}
             position={[t.x, t.height / 2, t.z]}
             collisionGroups={groups.building}
+            onCollisionEnter={({ other }) => crashAt(t.x, t.z, other)}
           />
         ))}
       </RigidBody>

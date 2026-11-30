@@ -3,18 +3,18 @@ import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Download, X } from "lucide-react";
 import About from "../../components/About";
+import Education from "../../components/Education";
 import Experience from "../../components/Experience";
 import FeedbackForm from "../../components/FeedbackForm";
 import Footer from "../../components/Footer";
-import GridProjects from "../../components/GridProjects";
+import Skills from "../../components/Skills";
 import Socials from "../../components/socials";
 import { useMediaQuery } from "./useMediaQuery";
 import { useLanguage } from "../../context/LanguageContext";
-import { projects } from "../../components/Projectsdata";
 import { translations } from "../../data/translations";
 import { getZoneKicker, getZoneTitle, zones } from "../config/zones";
 import { useGameStore } from "../store/useGameStore";
-import "../../styles/Projects.css";
+import "../../styles/Resume.css";
 import "../../styles/Socials.css";
 
 const BASE_PATH = import.meta.env.DEV ? "" : "/Portafolio-Juan";
@@ -32,24 +32,18 @@ const ContactContent = ({ t }) => (
   </div>
 );
 
-const ProjectsContent = ({ category }) => (
-  <div className="projects-grid">
-    {projects
-      .filter((project) => project.category === category)
-      .map((project) => (
-        <GridProjects key={project.id} project={project} />
-      ))}
-  </div>
-);
-
 const ZoneContent = ({ zone, t }) => {
   switch (zone.panel) {
     case "about":
       return <About />;
     case "experience":
-      return <Experience />;
-    case "projects":
-      return <ProjectsContent category={zone.category} />;
+      return <Experience only={zone.entry} />;
+    case "skills":
+      return <Skills />;
+    case "freelance":
+      return <Experience only="freelance" />;
+    case "education":
+      return <Education />;
     default:
       return <ContactContent t={t} />;
   }

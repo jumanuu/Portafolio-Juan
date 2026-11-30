@@ -11,53 +11,86 @@ import { useGameStore } from "../store/useGameStore";
 import { orbitronFont } from "../config/fonts";
 import { getGlowTexture, getNeonMaterial } from "./materials";
 
-
 const isCar = (other) => other.rigidBodyObject?.name === "car";
 
-// Figura del holograma según la zona
+const GEAR_TEETH = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
+
+// Figura del holograma según la sección
 const ZoneIcon = ({ icon, material }) => {
   switch (icon) {
-    case "about":
-      return (
-        <mesh material={material}>
-          <icosahedronGeometry args={[0.9, 0]} />
-        </mesh>
-      );
-    case "experience":
-      return (
-        <mesh material={material}>
-          <torusKnotGeometry args={[0.6, 0.18, 64, 8]} />
-        </mesh>
-      );
-    case "frontend":
-      return (
-        <mesh material={material}>
-          <boxGeometry args={[1.2, 1.2, 1.2]} />
-        </mesh>
-      );
-    case "video":
-      return (
-        <mesh material={material} rotation={[0, 0, -Math.PI / 2]}>
-          <coneGeometry args={[0.8, 1.3, 3]} />
-        </mesh>
-      );
-    case "graphics":
+    case "inicio":
       return (
         <mesh material={material}>
           <octahedronGeometry args={[0.95, 0]} />
         </mesh>
       );
-    case "uxui":
+    case "gear":
       return (
-        <mesh material={material}>
-          <dodecahedronGeometry args={[0.85, 0]} />
-        </mesh>
+        <group rotation-x={Math.PI / 2}>
+          <mesh material={material}>
+            <torusGeometry args={[0.62, 0.2, 8, 24]} />
+          </mesh>
+          {GEAR_TEETH.map((a) => (
+            <mesh key={a} material={material} position={[Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0]} rotation-z={a}>
+              <boxGeometry args={[0.32, 0.26, 0.3]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "skills":
+      return (
+        <group>
+          {[-0.55, 0, 0.55].map((y, i) => (
+            <mesh key={y} material={material} position={[0, y, 0]} rotation-y={i * 0.35}>
+              <boxGeometry args={[1.5 - i * 0.25, 0.28, 1.0 - i * 0.15]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "cart":
+      return (
+        <group position-y={-0.2}>
+          <mesh material={material} position={[0, 0.25, 0]}>
+            <boxGeometry args={[1.4, 0.7, 0.9]} />
+          </mesh>
+          <mesh material={material} position={[-0.85, 0.75, 0]} rotation-z={0.5}>
+            <boxGeometry args={[0.12, 0.8, 0.12]} />
+          </mesh>
+          {[-0.45, 0.45].map((x) => (
+            <mesh key={x} material={material} position={[x, -0.35, 0.46]}>
+              <torusGeometry args={[0.16, 0.06, 6, 16]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "education":
+      return (
+        <group>
+          <mesh material={material} position-y={0.25} rotation-y={Math.PI / 4}>
+            <boxGeometry args={[1.6, 0.1, 1.6]} />
+          </mesh>
+          <mesh material={material} position-y={-0.05}>
+            <cylinderGeometry args={[0.55, 0.6, 0.55, 16]} />
+          </mesh>
+          <mesh material={material} position={[0.75, -0.05, 0]}>
+            <boxGeometry args={[0.06, 0.6, 0.06]} />
+          </mesh>
+        </group>
       );
     default:
+      // Sobre de correo
       return (
-        <mesh material={material}>
-          <torusGeometry args={[0.7, 0.2, 10, 32]} />
-        </mesh>
+        <group>
+          <mesh material={material}>
+            <boxGeometry args={[1.6, 1.05, 0.14]} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[side * 0.4, 0.2, 0.09]} rotation-z={side * 0.6}>
+              <boxGeometry args={[1, 0.08, 0.04]} />
+              <meshBasicMaterial color="#0b0710" />
+            </mesh>
+          ))}
+        </group>
       );
   }
 };

@@ -31,6 +31,20 @@ export const useGameStore = create((set, get) => ({
 
   showHelp: false,
   toggleHelp: () => set((s) => ({ showHelp: !s.showHelp })),
+
+  // --- Misión del portal (no se guarda: cada visita empieza de cero). La lógica
+  // está en quest/questLogic.js; aquí solo el estado.
+  pieces: [], // ids recogidos (config/quest.js PIECES)
+  // off → installed (piezas en el arco) → charging (anillos) → charged → on
+  portal: "off",
+  installedAt: 0, // performance.now() al colocar las piezas (animación de vuelo)
+  ringsDone: [], // índices de anillos cruzados durante la carga
+  chargeEndsAt: 0, // performance.now() en que se acaba el tiempo de la carga
+  portalOnAt: 0, // performance.now() al encenderse
+  area: "island", // "island" | "plain"
+  travelFlash: 0, // performance.now() del último viaje por el portal (fundido blanco)
+  toast: null, // { key, params, id } aviso temporal del HUD
+  setQuest: (patch) => set(patch),
 }));
 
 // Estado mutable por frame: no pasa por React para no re-renderizar 60 veces por segundo.
@@ -47,6 +61,8 @@ export const gameRefs = {
   velocityHistory: [],
   lastImpact: null,
   step: 0,
+  water: { inWater: false, submerged: false }, // modo submarino del coche
+  crash: null, // vuelo del coche tras chocar un árbol a alta velocidad (lo maneja Car.jsx)
 };
 
 const HISTORY_STEPS = 8; // ~0.13 s a 60 Hz
@@ -95,22 +111,55 @@ export const consumeImpact = () => {
   gameRefs.lastImpact = null;
 };
 
+// Choques fuertes: si el coche iba rápido HACIA el obstáculo sale volando hacia
+// atrás (Car.jsx maneja el vuelo con gameRefs.crash); a poca velocidad, o si solo
+// lo roza de lado, no pasa nada. `other` es el otro lado del evento de colisión.
+const CRASH_SPEED = 14; // velocidad hacia el obstáculo (u/s) a partir de la que sale volando
+const randomSpin = () => (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2);
+
+// (nx, nz): normal del obstáculo hacia el coche. Devuelve si el coche salió volando.
+const launchCar = (nx, nz, other) => {
+  if (!gameRefs.car || gameRefs.crash || other?.rigidBodyObject?.name !== "car") return false;
+  const v = getImpactVelocity();
+  const approach = -(v.x * nx + v.z * nz);
+  if (approach < CRASH_SPEED) return false;
+  const back = 6 + approach * 0.45;
+  gameRefs.crash = { vx: nx * back, vz: nz * back, vy: 7 + approach * 0.22, spin: randomSpin(), t: 0 };
+  gameRefs.shake = Math.max(gameRefs.shake, 0.8);
+  consumeImpact();
+  return true;
+};
+
+// Obstáculo puntual en (x, z): árboles, palmeras, farolas
+export const crashAt = (x, z, other) => {
+  const car = gameRefs.car;
+  if (!car) return false;
+  const p = car.translation();
+  const nx = p.x - x;
+  const nz = p.z - z;
+  const len = Math.hypot(nx, nz) || 1;
+  return launchCar(nx / len, nz / len, other);
+};
+
 const yawQuat = (yaw) => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
 
-export const placeCar = (x, z, yaw) => {
+export const placeCar = (x, z, yaw, y = 0.05) => {
   const rb = gameRefs.car;
   if (!rb) return;
-  rb.setTranslation({ x, y: 0.3, z }, true);
+  rb.setTranslation({ x, y, z }, true);
   rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
   rb.setAngvel({ x: 0, y: 0, z: 0 }, true);
   if (yaw !== undefined) rb.setRotation(yawQuat(yaw), true);
   gameRefs.lastVelocity = { x: 0, y: 0, z: 0 };
   gameRefs.velocityHistory = [];
   gameRefs.lastImpact = null;
+  gameRefs.crash = null;
   gameRefs.snapCamera = true;
 };
 
+// Viaje rápido y minimapa: siempre a la isla (también desde la planicie)
 export const teleportTo = ([x, z]) => {
   placeCar(x, z);
+  useGameStore.setState({ area: "island" });
   useGameStore.getState().start();
 };

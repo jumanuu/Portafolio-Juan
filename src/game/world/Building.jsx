@@ -32,10 +32,10 @@ const Building = ({ data }) => {
     const v = getImpactVelocity();
     if (v.speed < BREAK_SPEED) return;
     if (!api.breakNow({ x: v.x, z: v.z, speed: v.speed })) return;
+    gameRefs.shake = Math.min(1.4, 0.5 + v.speed * 0.03);
     // El collider intacto ya está desactivado: el coche sigue de largo con su impulso
     other.rigidBody?.setLinvel({ x: v.x * 0.75, y: 0, z: v.z * 0.75 }, true);
     consumeImpact();
-    gameRefs.shake = Math.min(1.4, 0.5 + v.speed * 0.03);
   }, []);
 
   // Con más de MAX_BROKEN edificios rotos, los más antiguos se rearman antes

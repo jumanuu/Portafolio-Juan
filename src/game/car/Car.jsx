@@ -1,9 +1,22 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { CoefficientCombineRule, CuboidCollider, RigidBody, useBeforePhysicsStep } from "@react-three/rapier";
+import { CoefficientCombineRule, RigidBody, RoundCuboidCollider, useBeforePhysicsStep } from "@react-three/rapier";
 import CarModel from "./CarModel";
+import Bubbles from "./Bubbles";
+import Splash from "./Splash";
 import { useCarControls } from "./useCarControls";
 import { CAR_SPAWN, nearestRoadPoint } from "../config/cityLayout";
+import { rideHeight } from "./rideHeight";
+import {
+  BEACH_WIDTH,
+  ISLAND_CENTER,
+  MICRO_BEACH,
+  MICRO_CENTER,
+  microShoreDistance,
+  shoreDistance,
+  WATER_LEVEL,
+} from "../config/islandShape";
+import { distToPlain, inPlain, PLAIN_CENTER, PLAIN_LIMIT, PLAIN_SPAWN } from "../config/quest";
 import { groups } from "../config/collisionGroups";
 import { detectImpact, gameRefs, placeCar, recordCarVelocity, useGameStore } from "../store/useGameStore";
 
@@ -17,6 +30,48 @@ const ZONE_DRAG = 32; // dentro de una plaza el coche se detiene antes al soltar
 const BRAKE = 45;
 const GRIP = 9;
 const STEER_RATE = 2.7;
+// El coche flota: su altura la fija el código (sin gravedad) y su collider va
+// separado del suelo (y no choca con él), así nunca roza las aristas del suelo.
+const CLEARANCE = 0.3;
+const HOVER_SPRING = 10;
+const HOVER_MAX_VY = 7;
+// Modo submarino: en el agua baja siguiendo el fondo hasta SUB_DEPTH (islandShape)
+// y sigue manejándose, más lento y con menos agarre
+const WATER_SPEED = 0.62;
+const WATER_GRIP = 4;
+const SUBMERGED_TOP = 0.95; // altura del techo del coche sobre su origen
+// Mar abierto: más allá de esta distancia de la orilla (de la isla o de la micro
+// isla) no se puede alejar más
+const SEA_LIMIT = BEACH_WIDTH * 2.4 + 14;
+const MICRO_SEA_LIMIT = MICRO_BEACH + 16;
+// Choque fuerte contra un árbol (gameRefs.crash): vuelo balístico hacia atrás
+// sin control y una voltereta del modelo alrededor de su centro
+const CRASH_GRAVITY = 24;
+const FLIP_PIVOT = 0.5; // altura del centro de la voltereta sobre el origen del modelo
+
+// Anula la parte de la velocidad que aleja de (cx, cz)
+const stopLeaving = (next, pos, cx, cz) => {
+  let ox = pos.x - cx;
+  let oz = pos.z - cz;
+  const len = Math.hypot(ox, oz) || 1;
+  ox /= len;
+  oz /= len;
+  const away = next.x * ox + next.z * oz;
+  if (away > 0) {
+    next.x -= ox * away;
+    next.z -= oz * away;
+  }
+};
+
+// Punto de reaparición: en la planicie, su salida; en la isla, la carretera más cercana
+const respawn = (pos, yaw) => {
+  if (useGameStore.getState().area === "plain") {
+    placeCar(PLAIN_SPAWN.x, PLAIN_SPAWN.z, PLAIN_SPAWN.yaw);
+    return;
+  }
+  const [x, z] = nearestRoadPoint(pos.x, pos.z);
+  placeCar(x, z, yaw);
+};
 
 const approach = (value, target, step) =>
   value < target ? Math.min(value + step, target) : Math.max(value - step, target);
@@ -26,6 +81,7 @@ const Car = () => {
   const model = useRef(null);
   const glow = useRef(null);
   const resetHeld = useRef(false);
+  const wasInWater = useRef(false);
   // Último estado de manejo, para animar el modelo en useFrame
   const drive = useRef({ steer: 0, throttle: 0, boost: false, forward: 0 });
   const readControls = useCarControls();
@@ -56,13 +112,23 @@ const Car = () => {
     const input = readControls(yaw);
     const pos = rb.translation();
 
-    if (pos.y < -5) {
-      placeCar(CAR_SPAWN.x, CAR_SPAWN.z, CAR_SPAWN.yaw);
+    if (pos.y < -10) {
+      if (useGameStore.getState().area === "plain") respawn(pos, yaw);
+      else placeCar(CAR_SPAWN.x, CAR_SPAWN.z, CAR_SPAWN.yaw);
       return;
     }
+    const ride = rideHeight(pos.x, pos.z);
+    const inWater = ride < WATER_LEVEL;
+    if (inWater !== wasInWater.current) {
+      // Salpicadura al entrar o salir del agua
+      wasInWater.current = inWater;
+      gameRefs.splash = { x: pos.x, z: pos.z, id: performance.now() };
+      gameRefs.shake = Math.max(gameRefs.shake, inWater ? 0.35 : 0.15);
+    }
+    gameRefs.water.inWater = inWater;
+    gameRefs.water.submerged = pos.y + SUBMERGED_TOP < WATER_LEVEL;
     if (input.reset && !resetHeld.current) {
-      const [x, z] = nearestRoadPoint(pos.x, pos.z);
-      placeCar(x, z, yaw);
+      respawn(pos, yaw);
       resetHeld.current = true;
       return;
     }
@@ -70,10 +136,41 @@ const Car = () => {
 
     const v = rb.linvel();
     detectImpact(v);
+
+    const crash = gameRefs.crash;
+    if (crash) {
+      if (crash.t === 0) {
+        // Voltereta hacia atrás si sale despedido de cola, hacia delante si iba en reversa
+        crash.flip = crash.vx * fx + crash.vz * fz < 0 ? -1 : 1;
+        crash.duration = (2 * crash.vy) / CRASH_GRAVITY;
+      }
+      crash.t += dt;
+      crash.vy -= CRASH_GRAVITY * dt;
+      const damp = Math.exp(-0.5 * dt);
+      crash.vx *= damp;
+      crash.vz *= damp;
+      if (crash.t > 0.15 && crash.vy < 0 && pos.y <= ride) {
+        // Aterriza: sigue deslizando un poco y recupera el control
+        gameRefs.crash = null;
+        gameRefs.shake = Math.max(gameRefs.shake, 0.45);
+        v.x = crash.vx * 0.35;
+        v.z = crash.vz * 0.35;
+      } else {
+        const flying = { x: crash.vx, y: crash.vy, z: crash.vz };
+        rb.setLinvel(flying, true);
+        rb.setAngvel({ x: 0, y: crash.spin, z: 0 }, true);
+        gameRefs.lastVelocity = flying;
+        recordCarVelocity(flying);
+        gameRefs.heading = yaw;
+        drive.current = { steer: 0, throttle: 0, boost: false, forward: 0 };
+        return;
+      }
+    }
     let forward = v.x * fx + v.z * fz;
     let lateral = v.x * rx + v.z * rz;
-    const maxSpeed = input.boost ? BOOST_SPEED : MAX_SPEED;
-    const accel = input.boost ? BOOST_ACCEL : ACCEL;
+    const waterK = inWater ? WATER_SPEED : 1;
+    const maxSpeed = (input.boost ? BOOST_SPEED : MAX_SPEED) * waterK;
+    const accel = (input.boost ? BOOST_ACCEL : ACCEL) * waterK;
 
     if (input.brake) {
       forward = approach(forward, 0, BRAKE * dt);
@@ -91,9 +188,24 @@ const Car = () => {
       forward = approach(forward, 0, drag * dt);
     }
     // Agarre lateral: con freno se desliza más (derrape)
-    lateral *= Math.exp(-(input.brake ? 3 : GRIP) * dt);
+    lateral *= Math.exp(-(input.brake ? 3 : inWater ? WATER_GRIP : GRIP) * dt);
 
-    const next = { x: fx * forward + rx * lateral, y: Math.min(v.y, 2), z: fz * forward + rz * lateral };
+    // Flotación: un muelle lleva el coche a su altura (suelo o fondo del agua)
+    const vy = Math.max(-HOVER_MAX_VY, Math.min(HOVER_MAX_VY, (ride - pos.y) * HOVER_SPRING));
+    const next = { x: fx * forward + rx * lateral, y: vy, z: fz * forward + rz * lateral };
+    // Mar abierto: lejos de las dos islas se anula la velocidad que aleja de la más cercana
+    if (inWater) {
+      const mainOut = -shoreDistance(pos.x, pos.z) - SEA_LIMIT;
+      const microOut = -microShoreDistance(pos.x, pos.z) - MICRO_SEA_LIMIT;
+      if (mainOut > 0 && microOut > 0) {
+        if (mainOut < microOut) stopLeaving(next, pos, ISLAND_CENTER[0], ISLAND_CENTER[1]);
+        else stopLeaving(next, pos, MICRO_CENTER[0], MICRO_CENTER[1]);
+      }
+    }
+    // Borde de la planicie blanca
+    if (inPlain(pos.x, pos.z) && distToPlain(pos.x, pos.z) > PLAIN_LIMIT) {
+      stopLeaving(next, pos, PLAIN_CENTER[0], PLAIN_CENTER[1]);
+    }
     rb.setLinvel(next, true);
     const steerFactor = Math.min(Math.abs(forward) / 5, 1) * (forward < 0 ? -1 : 1);
     rb.setAngvel({ x: 0, y: input.steer * STEER_RATE * steerFactor, z: 0 }, true);
@@ -110,14 +222,32 @@ const Car = () => {
     if (!m) return;
     const dt = Math.min(rawDelta, 0.1);
     const d = drive.current;
+    const crash = gameRefs.crash;
+    if (crash?.duration) {
+      // Voltereta completa durante el vuelo, girando alrededor del centro del coche
+      const k = Math.min(crash.t / crash.duration, 1);
+      const angle = crash.flip * Math.PI * 2 * (1 - Math.pow(1 - k, 2));
+      m.rotation.set(angle, 0, 0);
+      m.position.set(0, 0.18 + FLIP_PIVOT - FLIP_PIVOT * Math.cos(angle), -FLIP_PIVOT * Math.sin(angle));
+      return;
+    }
+    // Tras la voltereta el ángulo puede quedar en ±2π: se normaliza para no deshacerla
+    m.rotation.x = Math.atan2(Math.sin(m.rotation.x), Math.cos(m.rotation.x));
+    m.position.z = 0;
     const speedRatio = Math.min(Math.abs(d.forward) / MAX_SPEED, 1.5);
     m.rotation.z += (-d.steer * speedRatio * 0.12 - m.rotation.z) * Math.min(1, dt * 8);
     m.rotation.x += (-d.throttle * 0.04 * (d.boost ? 2 : 1) - m.rotation.x) * Math.min(1, dt * 5);
-    m.position.y = 0.18 + Math.sin(state.clock.elapsedTime * 3.2) * 0.04;
-    if (glow.current) glow.current.material.opacity = d.boost ? 0.85 : 0.55;
+    m.position.y = 0.18 + Math.sin(state.clock.elapsedTime * (gameRefs.water.submerged ? 1.6 : 3.2)) * 0.04;
+    if (glow.current) {
+      // Bajo el agua el halo brilla más y se agranda: se ve el coche a través del agua
+      const sub = gameRefs.water.submerged;
+      glow.current.material.opacity = sub ? 1 : d.boost ? 0.85 : 0.55;
+      glow.current.scale.setScalar(sub ? 1.8 : 1);
+    }
   });
 
   return (
+    <>
     <RigidBody
       ref={body}
       name="car"
@@ -126,12 +256,13 @@ const Car = () => {
       rotation={[0, CAR_SPAWN.yaw, 0]}
       enabledRotations={[false, true, false]}
       linearDamping={0.1}
+      gravityScale={0}
       canSleep={false}
       ccd
     >
-      <CuboidCollider
-        args={[0.9, 0.35, 1.85]}
-        position={[0, 0.35, 0]}
+      <RoundCuboidCollider
+        args={[0.8, 0.25, 1.75, 0.1]}
+        position={[0, 0.35 + CLEARANCE, 0]}
         density={2}
         friction={0}
         frictionCombineRule={CoefficientCombineRule.Min}
@@ -140,6 +271,9 @@ const Car = () => {
       />
       <CarModel ref={model} glow={glow} />
     </RigidBody>
+    <Splash />
+    <Bubbles />
+    </>
   );
 };
 

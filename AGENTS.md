@@ -16,9 +16,9 @@
 ## Convenciones de Código
 
 ### Archivos y Nombres
-- **Componentes React**: `PascalCase` (`Header.jsx`, `ProjectCard.jsx`)
+- **Componentes React**: `PascalCase` (`Header.jsx`, `FeedbackForm.jsx`)
 - **Utilidades/hooks**: `camelCase` con prefijo `use` 
-- **Archivos de datos**: `camelCase` (`projectsData.js`, `socials.jsx`)
+- **Archivos de datos**: `camelCase` (`translations.js`, `socials.jsx`)
 - **CSS**: `camelCase` (`global.css`, `components.css`)
 - **Contextos**: `PascalCase` con sufijo `Context` (`LanguageContext.jsx`)
 
@@ -96,7 +96,7 @@ src/
 ├── dataconnect-generated/  # Firebase generated code
 ├── game/            # Portafolio en modo juego (Three.js), cargado con lazy()
 │   ├── Game.jsx     # Canvas + Physics + capa de UI
-│   ├── config/      # zones.js (zonas del CV), cityLayout.js (mapa con semilla), collisionGroups.js
+│   ├── config/      # islandShape.js (contorno, foso, carreteras), zones.js (6 secciones), cityLayout.js (contenido con semilla), collisionGroups.js
 │   ├── store/       # useGameStore (zustand, estado de UI) + gameRefs (estado mutable por frame)
 │   ├── buildings/   # Edificios con formas (archetypes.js) y sus rupturas (breaks/)
 │   ├── showroom/    # Sala de muestras de edificios (?showroom)
@@ -105,21 +105,17 @@ src/
 ├── App.jsx          # Elige modo juego o clásico (#classic, localStorage, sin WebGL → clásico)
 └── main.jsx         # ReactDOM render
 public/
-├── IMAGENES/        # Imágenes del portfolio
-├── VIDEOS/          # Videos del portfolio
-└── projects/        # Imágenes de proyectos específicos
+├── Juan Manuel Calderon.pdf   # CV descargable (Header, HUD y panel de zona)
+└── icon.svg
 ```
 
-## Imágenes y Media
+## Archivos de public/
 
-### Paths de imágenes
-- Usar variable `BASE_PATH` para rutas de media:
+- Usar variable `BASE_PATH` para rutas a archivos de `public/`:
 ```javascript
 const BASE_PATH = import.meta.env.DEV ? "" : "/Portafolio-Juan";
-image: `${BASE_PATH}/IMAGENES/foto.jpg`
+href={`${BASE_PATH}/Juan Manuel Calderon.pdf`}
 ```
-- **Nunca** usar arrays para `image` - usar string
-- Usar `images: []` (array) para galerías múltiples
 
 ## Firebase y Datos
 - Credenciales en `src/coments/firebase.js` - **no exponer en repos públicos**
@@ -139,13 +135,27 @@ El proyecto usa **Tailwind CSS v4** con el plugin Vite:
 ## Modo juego (Three.js)
 - Stack: `@react-three/fiber` + `@react-three/drei` + `@react-three/rapier` (física) + `@react-three/postprocessing` (bloom) + `zustand`
 - Modelos low-poly generados en código (sin GLTF). Fuente 3D local: `game/config/fonts.js` (Orbitron `.woff`)
-- Para añadir o mover una zona del CV: editar `game/config/zones.js`. Su `position` debe ser el centro de una manzana (±14, ±42, ±70, ±98); esa manzana queda como plaza sin edificios
-- El contenido de los paneles reutiliza los componentes del modo clásico (`About`, `Experience`, `GridProjects`, `FeedbackForm`, `Footer`)
+- El mapa es una isla con 6 secciones unidas por una carretera curva (Inicio, MegaGuay, Skills, Freelance, Educación, Contacto). Se diseña en coordenadas de pantalla (u derecha, v abajo) que `toWorld` pasa al mundo, para que la vista isométrica coincida con el diseño
+- Para mover una sección: `SECTION_SCREEN` en `game/config/islandShape.js` (debe quedar a ~12 de la carretera; los puntos de control de la carretera están en `ROAD_DEFS`). Para cambiar su panel o icono: `game/config/zones.js`
+- `islandShape.js` también da `groundHeight`, `isDryLand`, `isWater`, `nearestOnRoads`: úsalos para colocar cosas en tierra firme
+- El coche flota: no tiene gravedad ni choca con el suelo; `car/Car.jsx` fija su altura con `floorHeight` (`islandShape.js`) y su collider va separado del suelo. Así no se engancha en las aristas del trimesh
+- Choques fuertes: `crashAt(x, z, other)` (árboles, palmeras, farolas con `crash: true` en `propModels.js`) en `store/useGameStore.js` mira la velocidad del coche hacia el obstáculo; desde `CRASH_SPEED` (14) llenan `gameRefs.crash` y `car/Car.jsx` lanza el coche hacia atrás en un vuelo sin control con voltereta. Más lento: el árbol frena y la farola solo cae. Los edificios no lanzan el coche: se rompen y el coche los atraviesa
+- Misión del portal (`config/quest.js`, `quest/`, `ui/QuestHud.jsx`): 5 piezas (`PIECES`, con haz de luz y sensor) repartidas por el mapa; `cityLayout.js` quita lo que caiga encima. La micro isla (`MICRO_*`, meseta y escalera `PLATEAU_*` en `islandShape.js`) está al final del muelle y tiene el arco (`quest/Portal.jsx`). Estados de `portal` en el store: `off` → `installed` (piezas puestas) → `charging` (5 anillos bajo el agua, `TIDE_RINGS`, en `CHARGE_TIME` s) → `charged` → `on` (cruzar el arco a ≥ `IGNITE_SPEED`, con turbo). La lógica está en `quest/questLogic.js`. El progreso no se guarda
+- Planicie blanca (`quest/WhitePlain.jsx`): lejos del mapa en `PLAIN_CENTER`; `area` del store ("island" | "plain") oculta la isla (las luces quedan fuera del grupo para no recompilar shaders), cambia cielo y niebla a `PLAIN_SKY` y el minimapa. El portal de vuelta deja el coche en `ISLAND_RETURN`
+- Altura del coche: `car/rideHeight.js` (planicie, muelle, suelo de ambas islas y `SUB_DEPTH` bajo el agua)
+- Agua alrededor (y en el foso de Skills): el coche pasa a modo submarino (sigue el fondo hasta y = -1.9, más lento) y deja burbujas o espuma (`car/Bubbles.jsx`); salpica al entrar y salir (`car/Splash.jsx`). `gameRefs.water` indica si está en el agua o sumergido
+- Cruces de carreteras: extremos de carreteras abiertas sobre otra (`JUNCTIONS` en `world/Ground.jsx`); ahí se cortan las marcas y se ponen pasos de cebra en cada brazo
+- Mar: `config/seaLayout.js` (contenido con semilla), `world/SeaFloor.jsx` (arena del fondo, rocas, corales neón, algas con corriente) y `world/SeaLife.jsx` (bancos de peces, medusas, mantas y delfines que saltan). Sin física: el submarino pasa entre ellos
+- Texturas de suelo y árboles dibujadas en canvas: `world/groundTextures.js` (UV en coordenadas de mundo con `setWorldUV`)
+- Aliens: `mode` "road" (siguen `city.paths`), "plaza", "rest" (tumbados en una toalla de la playa); `kind: "critter"` usa `world/critterModel.jsx`
+- Carteles neón: diseños dibujados en canvas en `world/billboardTextures.js`
+- El contenido de los paneles reutiliza los componentes del modo clásico (`About`, `Experience` con `only`, `Skills`, `Education`, `FeedbackForm`, `Footer`)
+- Contenido del CV: solo lo que está en el CV actual (`public/Juan Manuel Calderon.pdf`), en `data/translations.js` (es/en), más la Universidad Militar Nueva Granada en educación (pedida aparte, no está en el PDF). Sin sección de proyectos
 - No leer ni escribir estado por frame con `useState`: usar `gameRefs` (store) y refs
 - `?debug` en la URL: colliders visibles, FPS y `window.__game`
 - `?showroom` en la URL: sala de muestras con las 7 formas de edificio en 3 alturas y las 4 rupturas (fragmentos, vuelco, derrumbe, desintegración). Con `?showroom&debug`, `window.__physics` mide el coste de la física
 - Edificios con forma: `buildings/archetypes.js` describe cada forma como piezas físicas (rol, collider, material); `BreakableBuilding` las fusiona para el edificio intacto y las suelta al romperse
-- Formas de la ciudad: `ARCHETYPES` en `config/cityLayout.js` (lista por distrito, aparte para torres) y `BREAK_OVERRIDES` para cambiar la ruptura de una forma. `world/Building.jsx` solo tiene la lógica de choque con el coche. En calidad baja todos los edificios usan la desintegración (sin física)
+- Formas de la ciudad: `ARCHETYPES` en `config/cityLayout.js` (lista por distrito, aparte para torres; `SECTION_DISTRICT` asigna un distrito a cada sección) y `BREAK_OVERRIDES` para cambiar la ruptura de una forma. `world/Building.jsx` solo tiene la lógica de choque con el coche. En calidad baja todos los edificios usan la desintegración (sin física)
 - Materiales transparentes con `side: DoubleSide`: añadir siempre `forceSinglePass`. Sin eso three.js dibuja dos pasadas y recalcula el programa del shader en cada draw (hundía el FPS con muchos escombros)
 - Modo clásico: `#classic` en la URL. Sin WebGL se usa siempre el clásico
 - Las utilidades de padding/margin de Tailwind no aplican: el reset `*` de `globals.css` no está en una capa y las anula. Usar CSS propio para eso

@@ -418,10 +418,6 @@
   line-height: 1.65;
 }
 
-.zone-panel .projects-grid {
-  grid-template-columns: 1fr;
-}
-
 .zone-panel footer {
   margin-top: 12px;
   padding: 24px 0 8px;
@@ -495,6 +491,24 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  background: rgba(6, 26, 46, 0.78);
+  border-radius: 50%;
+}
+
+.minimap-sand {
+  fill: #6d5a45;
+}
+
+.minimap-moat {
+  fill: none;
+  stroke: #0a2a44;
+}
+
+.minimap-road {
+  fill: none;
+  stroke: #6a6386;
+  stroke-width: 6;
+  stroke-linejoin: round;
 }
 
 .minimap-ground {
@@ -532,6 +546,149 @@
   fill: #ffffff;
   stroke: #ff2bd6;
   stroke-width: 1;
+}
+
+.minimap-pier {
+  stroke: #8a6a4a;
+  stroke-width: 3;
+}
+
+.minimap-portal {
+  fill: rgba(58, 216, 255, 0.25);
+  stroke: #3ad8ff;
+  stroke-width: 1.5;
+}
+
+.minimap-portal.ready {
+  animation: minimap-pulse 1.2s ease-in-out infinite;
+}
+
+.minimap-portal.on {
+  fill: #3ad8ff;
+}
+
+.minimap-ring {
+  fill: none;
+  stroke: #3ad8ff;
+  stroke-width: 2;
+  animation: minimap-pulse 0.9s ease-in-out infinite;
+}
+
+.minimap-ring.done {
+  stroke: #d8fff4;
+  stroke-opacity: 0.4;
+  animation: none;
+}
+
+.minimap-plain svg {
+  background: rgba(238, 237, 244, 0.85);
+}
+
+.minimap-plain-floor {
+  fill: #ffffff;
+  stroke: #c9c4dc;
+  stroke-width: 1.5;
+}
+
+@keyframes minimap-pulse {
+  50% {
+    stroke-width: 4;
+    fill-opacity: 0.7;
+  }
+}
+
+/* ---------- Misión del portal ---------- */
+.quest-tracker {
+  position: absolute;
+  top: 92px;
+  left: 20px;
+  z-index: 20;
+  max-width: 300px;
+  padding: 10px 14px;
+  background: rgba(19, 15, 26, 0.6);
+  border: 1px solid rgba(58, 216, 255, 0.3);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.quest-slots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quest-slot {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: rgba(241, 234, 255, 0.28);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.3s ease, filter 0.3s ease;
+}
+
+.quest-slot.have {
+  stroke: var(--piece-color);
+  filter: drop-shadow(0 0 4px var(--piece-color));
+}
+
+.quest-count,
+.quest-timer {
+  margin-left: 6px;
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: #f1eaff;
+}
+
+.quest-timer {
+  color: #3ad8ff;
+}
+
+.quest-hint {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: rgba(241, 234, 255, 0.8);
+}
+
+.quest-toast {
+  position: absolute;
+  top: 88px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  width: fit-content;
+  max-width: calc(100vw - 40px);
+  margin: 0 auto;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(19, 15, 26, 0.88);
+  border: 1px solid #3ad8ff;
+  box-shadow: 0 0 18px rgba(58, 216, 255, 0.35);
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  color: #f1eaff;
+  text-align: center;
+  pointer-events: none;
+}
+
+.quest-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.hud-help-quest {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: rgba(241, 234, 255, 0.8);
 }
 
 /* ---------- Controles táctiles ---------- */
@@ -655,6 +812,28 @@
     min-width: 0;
   }
 
+  .quest-tracker {
+    top: 60px;
+    left: auto;
+    right: 10px;
+    max-width: calc(100vw - 140px);
+    padding: 7px 10px;
+  }
+
+  .quest-slot {
+    width: 18px;
+    height: 18px;
+  }
+
+  .quest-hint {
+    font-size: 0.7rem;
+  }
+
+  .quest-toast {
+    top: 180px;
+    font-size: 0.72rem;
+  }
+
   .minimap {
     top: 60px;
     left: 10px;
@@ -686,4 +865,8 @@
   .intro-card {
     padding: 30px 20px 22px;
   }
+}
+
+.zone-panel-body .zone-subtitle {
+  margin-top: 28px;
 }

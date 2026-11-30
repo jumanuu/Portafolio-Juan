@@ -61,6 +61,7 @@ const Hud = ({ onClassic }) => {
           >
             <h3>{t.game.help}</h3>
             <ControlsList t={t.game} />
+            <p className="hud-help-quest">{t.game.quest.help}</p>
           </motion.div>
         )}
       </AnimatePresence>

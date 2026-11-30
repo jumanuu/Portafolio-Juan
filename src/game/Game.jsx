@@ -9,8 +9,11 @@ import Hud from "./ui/Hud";
 import IntroOverlay from "./ui/IntroOverlay";
 import Minimap from "./ui/Minimap";
 import TouchControls from "./ui/TouchControls";
+import QuestHud from "./ui/QuestHud";
 import ZonePanel from "./ui/ZonePanel";
 import City from "./world/City";
+import WhitePlain from "./quest/WhitePlain";
+import { PLAIN_SKY } from "./config/quest";
 import { gameRefs, useGameStore } from "./store/useGameStore";
 import "@fontsource/orbitron/500.css";
 import "@fontsource/orbitron/700.css";
@@ -36,6 +39,7 @@ const releaseFocus = (e) => {
 const Game = ({ onClassic }) => {
   const lowQuality = useGameStore((s) => s.lowQuality);
   const setBloom = useGameStore((s) => s.setBloom);
+  const sky = useGameStore((s) => (s.area === "plain" ? PLAIN_SKY : "#0b0710"));
   const debug = useMemo(() => new URLSearchParams(window.location.search).has("debug"), []);
 
   // Con ?debug se expone el estado por frame en la consola (window.__game)
@@ -55,12 +59,13 @@ const Game = ({ onClassic }) => {
           dpr={lowQuality ? 1 : [1, 1.75]}
           gl={{ antialias: !lowQuality, powerPreference: "high-performance" }}
         >
-          <color attach="background" args={["#0b0710"]} />
-          <fog attach="fog" args={["#0b0710", 70, 150]} />
+          <color attach="background" args={[sky]} />
+          <fog attach="fog" args={[sky, 80, 175]} />
           <PerformanceMonitor onDecline={() => setBloom(false)} flipflops={2} />
           <Suspense fallback={null}>
             <Physics gravity={[0, -25, 0]} debug={debug}>
               <City />
+              <WhitePlain />
               <Car />
             </Physics>
             <IsometricCamera />
@@ -71,6 +76,7 @@ const Game = ({ onClassic }) => {
       </KeyboardControls>
 
       <Hud onClassic={onClassic} />
+      <QuestHud />
       <Minimap />
       <ZonePanel />
       <TouchControls />
