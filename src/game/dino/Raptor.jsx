@@ -50,6 +50,9 @@ const SLOTS = [
   [6.6, -3.6],
   [-6.6, -3.6],
   [0, -6.8],
+  [9.8, -6.8],
+  [-9.8, -6.8],
+  [0, -10.4],
 ];
 // Peleas con el T-Rex
 const FIGHT_ORBIT = 4.4; // radio al que salta alrededor del T-Rex

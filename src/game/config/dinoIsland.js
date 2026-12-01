@@ -75,6 +75,8 @@ const ANKY_SCREENS = [
   [-88 * S, -38 * S],
   [44 * S, 64 * S],
   [84 * S, -24 * S],
+  [28 * S, 16 * S],
+  [-28 * S, -44 * S],
 ];
 // Fosa del kraken: en el mar, al noreste de la pantalla
 const KRAKEN_ANGLE = -0.55;
@@ -94,7 +96,12 @@ export const DINO_SPAWN = {
 export const VOLCANO = { center: dinoWorld(VOLCANO_SCREEN), radius: 27, height: 22, crater: 6.5 };
 export const MEADOW = { center: dinoWorld(MEADOW_SCREEN), radius: 30 };
 export const NEST = { center: dinoWorld(NEST_SCREEN), radius: 11 };
-export const ANKY_HOMES = ANKY_SCREENS.map((p) => ({ center: dinoWorld(p), radius: 16 }));
+// Zonas por las que deambula cada especie: más amplias que el prado y el nido
+// dibujados, para que se crucen entre ellas y con los T-Rex del sendero
+export const TRIKE_RANGE = { center: MEADOW.center, radius: 55 };
+export const RAPTOR_RANGE = { center: NEST.center, radius: 32 };
+const ANKY_ROAM = 30;
+export const ANKY_HOMES = ANKY_SCREENS.map((p) => ({ center: dinoWorld(p), radius: ANKY_ROAM }));
 const krakenR = dinoRadius(KRAKEN_ANGLE) + KRAKEN_SHORE;
 export const KRAKEN = {
   center: dinoWorld([Math.cos(KRAKEN_ANGLE) * krakenR, Math.sin(KRAKEN_ANGLE) * krakenR]),
@@ -349,20 +356,22 @@ export const TREXES = [
   { id: 0, startIdx: 0, dir: 1 },
   { id: 1, startIdx: TRAIL_SAMPLES / 2, dir: -1 },
 ];
-const TRIKE_COUNT = 7;
-const RAPTOR_COUNT = 5;
+const TRIKE_COUNT = 10;
+const RAPTOR_COUNT = 8;
 export const TRIKES = Array.from({ length: TRIKE_COUNT }, (_, k) => ({
   id: k,
-  home: MEADOW,
-  start: around(MEADOW, k, TRIKE_COUNT, 0.5),
+  home: TRIKE_RANGE,
+  start: around(TRIKE_RANGE, k, TRIKE_COUNT, 0.4),
   scale: 1,
 }));
 export const RAPTORS = Array.from({ length: RAPTOR_COUNT }, (_, k) => ({
   id: k,
-  home: NEST,
-  start: around(NEST, k, RAPTOR_COUNT, 0.45),
+  home: RAPTOR_RANGE,
+  start: around(RAPTOR_RANGE, k, RAPTOR_COUNT, 0.4),
   slot: k,
 }));
+// En calidad baja se dibujan menos (los primeros de cada lista)
+export const LOW_QUALITY_DINOS = { trikes: 7, raptors: 5, ankys: 5 }; // lo que había antes
 export const ANKYS = ANKY_HOMES.map((home, k) => ({ id: k, home, start: home.center }));
 export const PTEROS = [
   { center: VOLCANO.center, radius: 32, height: 19, speed: 0.3, phase: 0 },
@@ -372,6 +381,8 @@ export const PTEROS = [
   { center: MEADOW.center, radius: 26, height: 14, speed: 0.36, phase: 3 },
   { center: NEST.center, radius: 24, height: 13, speed: -0.33, phase: 5 },
   { center: DINO_CENTER, radius: 64, height: 20, speed: 0.15, phase: 2.5 },
+  { center: TRIKE_RANGE.center, radius: 48, height: 17, speed: -0.2, phase: 0.7 },
+  { center: VOLCANO.center, radius: 56, height: 24, speed: 0.18, phase: 4.4 },
 ];
 
 // --- Mar de la isla: fondo (rocas, esponjas, abanicos, algas), animales y la fosa del kraken

@@ -12,8 +12,8 @@ import { canWalk, carInfo, toastEvery } from "./dinoLogic";
 
 export const FIGHT_TIME = 5;
 export const FLEE_TIME = 3;
-export const HUNT_RANGE = 80;
-export const HUNT_EVERY = [20, 40]; // segundos entre cacerías de cada T-Rex
+export const HUNT_RANGE = 100;
+export const HUNT_EVERY = [15, 30]; // segundos entre cacerías de cada T-Rex
 const TOAST_RANGE = 90;
 
 // Distancia (entre centros) a la que el T-Rex empieza a pelear

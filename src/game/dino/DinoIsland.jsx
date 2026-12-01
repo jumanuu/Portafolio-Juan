@@ -38,6 +38,7 @@ import {
   dinoGround,
   dinoPolarPoint,
   dinoRadius,
+  LOW_QUALITY_DINOS,
   NEST,
   RAPTORS,
   SPUR,
@@ -639,13 +640,13 @@ const DinoIsland = () => {
       {TREXES.map((d) => (
         <TRex key={d.id} data={d} />
       ))}
-      {TRIKES.map((d) => (
+      {(lowQuality ? TRIKES.slice(0, LOW_QUALITY_DINOS.trikes) : TRIKES).map((d) => (
         <Triceratops key={d.id} data={d} />
       ))}
-      {RAPTORS.map((d) => (
+      {(lowQuality ? RAPTORS.slice(0, LOW_QUALITY_DINOS.raptors) : RAPTORS).map((d) => (
         <Raptor key={d.id} data={d} />
       ))}
-      {ANKYS.map((d) => (
+      {(lowQuality ? ANKYS.slice(0, LOW_QUALITY_DINOS.ankys) : ANKYS).map((d) => (
         <Ankylosaurus key={d.id} data={d} />
       ))}
       <Pteranodons />
