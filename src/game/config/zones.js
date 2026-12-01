@@ -12,6 +12,7 @@ export const zones = [
   { id: "freelance", color: "#b88cff", panel: "freelance", icon: "cart" },
   { id: "education", color: "#ffe14d", panel: "education", icon: "education" },
   { id: "contact", color: "#3d9bff", panel: "contact", icon: "contact" },
+  { id: "feedback", color: "#39ff88", panel: "feedback", icon: "feedback" },
 ].map((z) => ({ ...z, position: SECTION_POSITIONS[z.id] }));
 
 // Texto pequeño sobre el título: "SECCIÓN 0X"

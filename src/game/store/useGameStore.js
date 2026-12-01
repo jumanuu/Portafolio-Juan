@@ -28,6 +28,8 @@ export const useGameStore = create((set, get) => ({
   lowQuality: LOW_QUALITY,
   bloom: !LOW_QUALITY,
   setBloom: (bloom) => set({ bloom }),
+  dynamicShadows: !LOW_QUALITY, // sombra del sol alrededor del coche (se apaga si cae el FPS)
+  setDynamicShadows: (dynamicShadows) => set({ dynamicShadows }),
 
   showHelp: false,
   toggleHelp: () => set((s) => ({ showHelp: !s.showHelp })),
@@ -66,11 +68,14 @@ export const gameRefs = {
   water: { inWater: false, submerged: false }, // modo submarino del coche
   crash: null, // vuelo del coche tras chocar un árbol a alta velocidad (lo maneja Car.jsx)
   spin: null, // trompo sin control tras el coletazo de un anquilosaurio (lo maneja Car.jsx)
+  drown: null, // motor apagado en mar abierto: el coche se hunde y vuelve al inicio (lo maneja Car.jsx)
+  air: null, // salto: el coche despegó en una cresta y va por el aire { vy } (lo maneja Car.jsx)
   boost: false, // turbo pisado (con acelerador)
   kraken: null, // el kraken arrastra el coche al fondo (lo maneja Car.jsx)
   sparks: null, // ráfaga de chispas del coche { x, y, z, nx, nz, id } (car/Sparks.jsx)
-  // T-Rex para el minimapa; `all` guarda el estado de cada dinosaurio (para depurar con ?debug)
-  dino: { trex: null, all: {} },
+  // T-Rex para el minimapa (uno por cada T-Rex); `all` guarda el estado de cada
+  // dinosaurio, lo usan las peleas entre ellos (dino/dinoFights.js) y ?debug
+  dino: { trexes: [], all: {} },
 };
 
 const HISTORY_STEPS = 8; // ~0.13 s a 60 Hz
@@ -189,6 +194,8 @@ export const placeCar = (x, z, yaw, y = 0.05) => {
   gameRefs.crash = null;
   gameRefs.spin = null;
   gameRefs.kraken = null;
+  gameRefs.drown = null;
+  gameRefs.air = null;
   gameRefs.snapCamera = true;
 };
 

@@ -5,47 +5,21 @@ import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { city, MAP_HALF } from "../config/cityLayout";
 import { groups } from "../config/collisionGroups";
-import {
-  BEACH_WIDTH,
-  LAND_OUTLINE,
-  MICRO_LAND_OUTLINE,
-  MICRO_SHORE_OUTLINE,
-  MOAT_INNER,
-  MOAT_OUTER,
-  SHORE_DEPTH,
-  SHORE_OUTLINE,
-  SKILLS_CENTER,
-  WATER_LEVEL,
-} from "../config/islandShape";
+import { MOAT_INNER, MOAT_OUTER, offRoad, SKILLS_CENTER, WATER_LEVEL } from "../config/islandShape";
 import { getEdgeMaterial } from "./materials";
 import { getWaterMaterial, waterUniforms } from "./waterMaterial";
 
 const WATER_SIZE = MAP_HALF * 2 + 360;
-// Línea de espuma donde la arena entra en el agua
+// Línea de espuma en las paredes del foso (sin tramos bajo los puentes)
 const foamGeometry = () => {
-  const t = (WATER_LEVEL / -SHORE_DEPTH) * BEACH_WIDTH; // distancia desde la hierba
-  const k = t / BEACH_WIDTH;
-  const n = LAND_OUTLINE.length;
   const pos = [];
   const y = WATER_LEVEL + 0.04;
-  const at = (i) => {
-    const [lx, lz] = LAND_OUTLINE[i % n];
-    const [sx, sz] = SHORE_OUTLINE[i % n];
-    return [lx + (sx - lx) * k, y, lz + (sz - lz) * k];
-  };
-  for (let i = 0; i < n; i++) pos.push(...at(i), ...at(i + 1));
-  // Micro isla del portal (misma proporción de orilla)
-  const m = MICRO_LAND_OUTLINE.length;
-  const atMicro = (i) => {
-    const [lx, lz] = MICRO_LAND_OUTLINE[i % m];
-    const [sx, sz] = MICRO_SHORE_OUTLINE[i % m];
-    return [lx + (sx - lx) * k, y, lz + (sz - lz) * k];
-  };
-  for (let i = 0; i < m; i++) pos.push(...atMicro(i), ...atMicro(i + 1));
   [MOAT_INNER + 0.05, MOAT_OUTER - 0.05].forEach((r) => {
     for (let i = 0; i < 96; i++) {
       const a0 = (i / 96) * Math.PI * 2;
       const a1 = ((i + 1) / 96) * Math.PI * 2;
+      const am = (a0 + a1) / 2;
+      if (!offRoad(SKILLS_CENTER[0] + Math.cos(am) * r, SKILLS_CENTER[1] + Math.sin(am) * r)) continue;
       pos.push(
         SKILLS_CENTER[0] + Math.cos(a0) * r,
         y,

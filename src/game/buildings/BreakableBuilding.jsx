@@ -5,7 +5,11 @@ import Dissolve from "./breaks/Dissolve";
 import { buildArchetype, buildIntact, disposeArchetype } from "./archetypes";
 import { resolveMaterial } from "./buildingMaterials";
 import { groups } from "../config/collisionGroups";
+import { groundAOVariant } from "../world/bakedShade";
 import { getEdgeMaterial } from "../world/materials";
+
+// Oclusión de contacto en la base del edificio intacto (los escombros usan el material original)
+const BUILDING_AO = { height: 3, min: 0.45 };
 
 // Edificio con forma (ver archetypes.js) que se rompe con una de las 4 rupturas.
 // data = { id, archetype, x, z, w, d, h, edge, windows, seed }
@@ -90,7 +94,7 @@ const BreakableBuilding = ({ ref, registryRef, data, breakStyle, canRebuild, onB
         )}
         <group visible={!broken} onClick={onSelect ? handleClick : undefined}>
           {intact.meshes.map((m) => (
-            <mesh key={m.key} geometry={m.geometry} material={resolveMaterial(m.key, data)} />
+            <mesh key={m.key} geometry={m.geometry} material={groundAOVariant(resolveMaterial(m.key, data), BUILDING_AO)} />
           ))}
           {intact.edges && <lineSegments geometry={intact.edges} material={getEdgeMaterial(data.edge)} />}
         </group>

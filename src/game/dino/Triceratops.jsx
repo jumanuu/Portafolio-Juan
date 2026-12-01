@@ -20,10 +20,13 @@ import {
   toastEvery,
   turnToward,
 } from "./dinoLogic";
+import { fleeYaw, herdAlarm, stepFlee, throwRex } from "./dinoFights";
 import { TrikeModel } from "./dinoModels";
 
 // Triceratops: pasta en el prado. Si el coche lo choca sale volando como un
 // alien; al levantarse escarba, carga contra el coche y lo lanza por los aires.
+// Si un T-Rex ataca a uno de la manada, este se defiende con los cuernos y los
+// demás embisten al T-Rex hasta mandarlo a volar (dinoFights.js).
 
 const WALK_SPEED = 2.2;
 const CHARGE_SPEED = 24;
@@ -35,6 +38,11 @@ const ANGRY_RANGE = 45; // al levantarse, carga si el coche está a menos de est
 const HORN_REACH = 3.1; // de su centro a la punta de los cuernos
 const HIT_RANGE = 2.8;
 const LAUNCH_POWER = 30;
+// Peleas con el T-Rex
+const RALLY_ANGRY = 0.6; // escarba antes de embestir al T-Rex
+const RALLY_TIMEOUT = 6;
+const REX_HIT_RANGE = 3.4; // de la punta de los cuernos al T-Rex
+const FLEE_SPEED = 8;
 
 const Triceratops = ({ data }) => {
   const body = useRef(null);
@@ -58,6 +66,11 @@ const Triceratops = ({ data }) => {
         speed: 0,
         target: [...data.start],
         phase: Math.random() * 6,
+        kind: "trike",
+        fight: null, // pelea con un T-Rex (dinoFights.js)
+        flee: null,
+        huntedBy: null,
+        rallyRex: null, // T-Rex al que embiste para defender a la manada
       };
       gameRefs.dino.all[`trike${data.id}`] = st.current;
     }
@@ -112,6 +125,21 @@ const Triceratops = ({ data }) => {
     let headDown = 0;
     let paw = 0;
 
+    // Peleas con el T-Rex: defenderse, huir o defender a la manada
+    if (s.mode !== "knocked" && s.mode !== "gettingUp") {
+      if (s.fight && s.mode !== "fight") {
+        setMode(s, "fight");
+      } else if (!s.fight && s.flee && s.mode !== "flee") {
+        setMode(s, "flee");
+      } else if (s.mode === "graze" || s.mode === "recover") {
+        const alarm = herdAlarm("trike", s);
+        if (alarm) {
+          s.rallyRex = alarm.rex;
+          setMode(s, "rally");
+        }
+      }
+    }
+
     if (s.mode === "knocked") {
       if (isLost(rb)) {
         resetTo(rb, rapier, s, data.start);
@@ -165,6 +193,59 @@ const Triceratops = ({ data }) => {
         if (car && !car.flying && Math.hypot(car.x - hornX, car.z - hornZ) < HIT_RANGE) {
           launch(s, car);
         } else if (blocked || s.timer > CHARGE_TIME || !car) {
+          s.target = randomIn(data.home, 0.6);
+          setMode(s, "recover");
+        }
+      } else if (s.mode === "fight") {
+        // Lo ataca un T-Rex: lo encara con los cuernos, escarba y empuja
+        const rex = s.fight.rex;
+        s.yaw = turnToward(s.yaw, Math.atan2(rex.pos.x - s.pos.x, rex.pos.z - s.pos.z), 5 * dt);
+        s.speed = approach(s.speed, 0, 10 * dt);
+        headDown = 0.45 + Math.sin(s.timer * 7) * 0.15;
+        paw = Math.sin(s.timer * 14) * 0.5;
+      } else if (s.mode === "rally") {
+        // Defiende a la manada: escarba y embiste al T-Rex
+        const rex = s.rallyRex;
+        if (!rex || rex.thrown || !rex.fight || s.timer > RALLY_TIMEOUT) {
+          s.rallyRex = null;
+          s.target = randomIn(data.home, 0.6);
+          setMode(s, "recover");
+        } else {
+          const toRex = Math.atan2(rex.pos.x - s.pos.x, rex.pos.z - s.pos.z);
+          if (s.timer < RALLY_ANGRY) {
+            s.yaw = turnToward(s.yaw, toRex, 5 * dt);
+            headDown = 0.35;
+            paw = Math.sin(s.timer * 16) * 0.6;
+            s.speed = 0;
+          } else {
+            s.yaw = turnToward(s.yaw, toRex, CHARGE_TURN * 1.5 * dt);
+            s.speed = approach(s.speed, CHARGE_SPEED, CHARGE_ACCEL * dt);
+            headDown = 0.4;
+            const blocked = !stepForward(s.pos, s.yaw, s.speed, dt);
+            const hornX = s.pos.x + Math.sin(s.yaw) * HORN_REACH;
+            const hornZ = s.pos.z + Math.cos(s.yaw) * HORN_REACH;
+            if (Math.hypot(rex.pos.x - hornX, rex.pos.z - hornZ) < REX_HIT_RANGE) {
+              throwRex(rex, Math.sin(s.yaw), Math.cos(s.yaw));
+              s.rallyRex = null;
+              s.target = randomIn(data.home, 0.6);
+              setMode(s, "recover");
+            } else if (blocked) {
+              s.rallyRex = null;
+              s.target = randomIn(data.home, 0.6);
+              setMode(s, "recover");
+            }
+          }
+        }
+      } else if (s.mode === "flee") {
+        // Tras la pelea huye del T-Rex y luego vuelve al prado
+        s.yaw = turnToward(s.yaw, fleeYaw(s), 3 * dt);
+        s.speed = approach(s.speed, FLEE_SPEED, 10 * dt);
+        if (!stepForward(s.pos, s.yaw, s.speed, dt)) {
+          const a = s.yaw + 0.9;
+          s.flee.from = [s.pos.x - Math.sin(a), s.pos.z - Math.cos(a)];
+          s.speed *= 0.5;
+        }
+        if (stepFlee(s, dt)) {
           s.target = randomIn(data.home, 0.6);
           setMode(s, "recover");
         }

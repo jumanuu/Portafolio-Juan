@@ -5,7 +5,7 @@ import { Navigation } from "lucide-react";
 import { getZoneTitle, zones } from "../config/zones";
 import { teleportTo } from "../store/useGameStore";
 
-// Las 6 secciones de la isla, en el orden del recorrido
+// Las secciones de la isla, en el orden del recorrido
 const DESTINATIONS = zones;
 
 const FastTravel = ({ t }) => {

@@ -67,7 +67,8 @@ const WING_MATERIAL = new MeshStandardMaterial({
   side: DoubleSide,
 });
 
-const Part = ({ geometry, material = DINO_MATERIAL }) => <mesh geometry={geometry} material={material} />;
+// Proyectan la sombra dinámica del sol (solo se dibuja cerca del coche)
+const Part = ({ geometry, material = DINO_MATERIAL }) => <mesh castShadow geometry={geometry} material={material} />;
 
 // --- T-Rex: unas 2,5 veces el largo del coche
 const TREX_C = { skin: "#4f6b3a", dark: "#33482a", belly: "#b9a36d", eye: "#ffcc33", tooth: "#f2ead2", mouth: "#7a1f1f" };

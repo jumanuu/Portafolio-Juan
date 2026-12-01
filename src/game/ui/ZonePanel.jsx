@@ -27,7 +27,6 @@ const ContactContent = ({ t }) => (
       {t.header.downloadCV}
     </a>
     <Socials />
-    <FeedbackForm />
     <Footer />
   </div>
 );
@@ -44,6 +43,8 @@ const ZoneContent = ({ zone, t }) => {
       return <Experience only="freelance" />;
     case "education":
       return <Education />;
+    case "feedback":
+      return <FeedbackForm />;
     default:
       return <ContactContent t={t} />;
   }

@@ -1,17 +1,35 @@
-import { memo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Float, Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { AdditiveBlending, DoubleSide } from "three";
+import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute } from "three";
 import { useLanguage } from "../../context/LanguageContext";
 import { translations } from "../../data/translations";
 import { groups } from "../config/collisionGroups";
+import { offRoad } from "../config/islandShape";
 import { getZoneKicker, getZoneTitle, ZONE_RADIUS, zones } from "../config/zones";
 import { useGameStore } from "../store/useGameStore";
 import { orbitronFont } from "../config/fonts";
 import { getGlowTexture, getNeonMaterial } from "./materials";
 
 const isCar = (other) => other.rigidBodyObject?.name === "car";
+
+// Anillo plano (en coordenadas locales de la zona) sin los tramos que pisan una
+// carretera: el radio exterior decide qué tramos se cortan
+const clippedRing = ([cx, cz], rIn, rOut, segments = 64) => {
+  const pos = [];
+  for (let i = 0; i < segments; i++) {
+    const a0 = (i / segments) * Math.PI * 2;
+    const a1 = ((i + 1) / segments) * Math.PI * 2;
+    const am = (a0 + a1) / 2;
+    if (!offRoad(cx + Math.cos(am) * rOut, cz + Math.sin(am) * rOut)) continue;
+    const p = (a, r) => [Math.cos(a) * r, 0, Math.sin(a) * r];
+    pos.push(...p(a0, rIn), ...p(a1, rIn), ...p(a0, rOut), ...p(a1, rIn), ...p(a1, rOut), ...p(a0, rOut));
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  return g;
+};
 
 const GEAR_TEETH = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
 
@@ -77,6 +95,22 @@ const ZoneIcon = ({ icon, material }) => {
           </mesh>
         </group>
       );
+    case "feedback":
+      // Bocadillo de comentario con una estrella
+      return (
+        <group>
+          <mesh material={material}>
+            <boxGeometry args={[1.6, 1.0, 0.14]} />
+          </mesh>
+          <mesh material={material} position={[-0.4, -0.62, 0]} rotation-z={Math.PI / 4}>
+            <boxGeometry args={[0.36, 0.36, 0.14]} />
+          </mesh>
+          <mesh position={[0, 0.02, 0.09]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.3, 0.3, 0.04, 5]} />
+            <meshBasicMaterial color="#0b0710" />
+          </mesh>
+        </group>
+      );
     default:
       // Sobre de correo
       return (
@@ -105,6 +139,13 @@ const Zone = ({ zone, index }) => {
   const icon = useRef(null);
   const [x, z] = zone.position;
   const neonMaterial = getNeonMaterial(zone.color, 2.4);
+  const rings = useMemo(
+    () => ({
+      edge: clippedRing(zone.position, ZONE_RADIUS - 0.25, ZONE_RADIUS),
+      pulse: clippedRing(zone.position, ZONE_RADIUS - 0.4, ZONE_RADIUS - 0.15),
+    }),
+    [zone.position]
+  );
 
   useFrame((state, delta) => {
     const time = state.clock.elapsedTime;
@@ -135,7 +176,7 @@ const Zone = ({ zone, index }) => {
       <group position={[x, 0, z]}>
         {/* Plataforma */}
         <mesh rotation-x={-Math.PI / 2} position-y={0.12}>
-          <circleGeometry args={[ZONE_RADIUS + 1.5, 48]} />
+          <circleGeometry args={[ZONE_RADIUS + 0.5, 48]} />
           <meshBasicMaterial
             color={zone.color}
             alphaMap={getGlowTexture()}
@@ -144,11 +185,8 @@ const Zone = ({ zone, index }) => {
             depthWrite={false}
           />
         </mesh>
-        <mesh rotation-x={-Math.PI / 2} position-y={0.14} material={neonMaterial}>
-          <ringGeometry args={[ZONE_RADIUS - 0.25, ZONE_RADIUS, 64]} />
-        </mesh>
-        <mesh ref={pulse} rotation-x={-Math.PI / 2} position-y={0.15}>
-          <ringGeometry args={[ZONE_RADIUS - 0.4, ZONE_RADIUS - 0.15, 64]} />
+        <mesh position-y={0.14} geometry={rings.edge} material={neonMaterial} />
+        <mesh ref={pulse} position-y={0.15} geometry={rings.pulse}>
           <meshBasicMaterial color={zone.color} transparent opacity={0.5} depthWrite={false} toneMapped={false} />
         </mesh>
 

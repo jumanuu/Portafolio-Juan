@@ -166,4 +166,41 @@ const generateSea = (seed) => {
   return { rocks, corals, kelp, schools, jellies, mantas, dolphins };
 };
 
-export const sea = generateSea(2027);
+// Matas de algas cerca de la orilla (y alrededor de la micro isla), con su
+// propia semilla para no mover el resto del contenido del mar. Solo donde hay
+// al menos 0.5 de agua; la punta queda siempre bajo la superficie.
+const generateSeaweed = (seed) => {
+  const rand = mulberry32(seed);
+  const range = (a, b) => a + rand() * (b - a);
+  const clump = (x, z) => {
+    if (nearPier(x, z, 1.5)) return null;
+    const y = floorHeight(x, z);
+    const room = WATER_LEVEL - y - 0.1;
+    if (room < 0.5) return null;
+    return {
+      x,
+      z,
+      y,
+      height: Math.max(0.5, Math.min(range(1.2, 2.8), room)),
+      width: range(0.8, 1.25),
+      flip: rand() < 0.5,
+    };
+  };
+  const list = [];
+  for (let n = 0; n < 320 && list.length < 240; n++) {
+    const a = rand() * Math.PI * 2;
+    const [x, z] = seaPoint(a, range(10, 28));
+    if (nearMicro(x, z, 2)) continue;
+    const c = clump(x, z);
+    if (c) list.push(c);
+  }
+  for (let n = 0; n < 60 && list.length < 270; n++) {
+    const a = rand() * Math.PI * 2;
+    const r = microRadius(a) + MICRO_BEACH + range(0.5, 6);
+    const c = clump(MICRO_CENTER[0] + Math.cos(a) * r, MICRO_CENTER[1] + Math.sin(a) * r);
+    if (c) list.push(c);
+  }
+  return list;
+};
+
+export const sea = { ...generateSea(2027), seaweed: generateSeaweed(4242) };

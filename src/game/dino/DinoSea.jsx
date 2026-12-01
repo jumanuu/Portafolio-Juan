@@ -18,6 +18,8 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DINO_MAX_RADIUS, dinoSea, dinoSeaPoint } from "../config/dinoIsland";
 import { useGameStore } from "../store/useGameStore";
+import { withGroundAO } from "../world/bakedShade";
+import { createSeaweedGeometry, withSideSway } from "../world/seaweed";
 import { isDinoArea } from "./dinoLogic";
 import { PlesioModel } from "./dinoModels";
 
@@ -25,7 +27,7 @@ import { PlesioModel } from "./dinoModels";
 // de algas gigantes en el fondo; bancos de peces, amonites y plesiosaurios que
 // rodean la isla, y luces en la fosa del kraken. Sin física: el coche pasa entre ellos.
 
-const { rocks, corals, kelp, schools, ammonites, plesios, glows } = dinoSea;
+const { rocks, corals, kelp, seaweed, schools, ammonites, plesios, glows } = dinoSea;
 const sway = { uTime: { value: 0 } };
 const dummy = new Object3D();
 const tint = new Color();
@@ -80,28 +82,16 @@ const AMMONITE = (() => {
 })();
 const GLOW = new SphereGeometry(1, 8, 6);
 
-// Balanceo con la corriente: más fuerte cuanto más alto
-const withCurrent = (material, strength) => {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = sway.uTime;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        float phase = instanceMatrix[3].x * 0.4 + instanceMatrix[3].z * 0.3;
-        float bend = position.y * position.y;
-        transformed.x += sin(uTime * 1.1 + phase + position.y * 1.5) * ${strength.toFixed(3)} * bend;
-        transformed.z += cos(uTime * 0.9 + phase + position.y * 1.2) * ${(strength * 0.7).toFixed(3)} * bend;`
-      );
-  };
-  return material;
-};
+const SEAWEED = createSeaweedGeometry();
 
 const MATERIALS = {
-  rock: new MeshStandardMaterial({ color: "#5b5a52", roughness: 0.95, flatShading: true, emissive: "#151a1e" }),
+  rock: withGroundAO(new MeshStandardMaterial({ color: "#5b5a52", roughness: 0.95, flatShading: true, emissive: "#151a1e" }), {
+    base: -0.8,
+    height: 1.3,
+    min: 0.5,
+  }),
   coral: new MeshStandardMaterial({ color: "#ffffff", roughness: 0.7, emissive: "#ffffff", emissiveIntensity: 0.25, side: DoubleSide }),
-  kelp: withCurrent(
+  kelp: withSideSway(
     new MeshStandardMaterial({
       color: "#5f8a2e",
       emissive: "#2f5a1a",
@@ -110,7 +100,19 @@ const MATERIALS = {
       side: DoubleSide,
       forceSinglePass: true,
     }),
-    0.07
+    { uTime: sway.uTime, amount: 0.3, speed: 1.0 }
+  ),
+  seaweed: withSideSway(
+    new MeshStandardMaterial({
+      color: "#8fbf4a",
+      emissive: "#2f4a14",
+      emissiveIntensity: 0.3,
+      roughness: 0.8,
+      vertexColors: true,
+      side: DoubleSide,
+      forceSinglePass: true,
+    }),
+    { uTime: sway.uTime, amount: 0.32, speed: 1.2 }
   ),
   fish: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
   ammonite: new MeshStandardMaterial({ color: "#ffffff", roughness: 0.5, flatShading: true }),
@@ -156,10 +158,16 @@ const placeCoral = (c, o) => {
   o.rotation.set(0, c.yaw, 0);
   o.scale.setScalar(c.size);
 };
+// Giros de 0 o π: el balanceo sigue el eje horizontal de la pantalla
 const placeKelp = (k, o) => {
   o.position.set(k.x, k.y, k.z);
-  o.rotation.set(0, k.yaw, 0);
+  o.rotation.set(0, k.yaw > Math.PI ? Math.PI : 0, 0);
   o.scale.set(1, k.height, 1);
+};
+const placeSeaweed = (s, o) => {
+  o.position.set(s.x, s.y - 0.05, s.z);
+  o.rotation.set(0, s.flip ? Math.PI : 0, 0);
+  o.scale.set(s.width, s.height, s.width);
 };
 const coralColor = (c) => c.color;
 
@@ -168,6 +176,7 @@ const SeaBed = ({ lowQuality }) => {
   const spongeMesh = useRef(null);
   const fanMesh = useRef(null);
   const kelpMesh = useRef(null);
+  const seaweedMesh = useRef(null);
   const items = useMemo(() => {
     const keep = (list) => (lowQuality ? list.filter((_, i) => i % 2 === 0) : list);
     return {
@@ -175,12 +184,14 @@ const SeaBed = ({ lowQuality }) => {
       sponges: keep(corals.filter((c) => c.kind === "sponge")),
       fans: keep(corals.filter((c) => c.kind === "fan")),
       kelp: keep(kelp),
+      seaweed: keep(seaweed),
     };
   }, [lowQuality]);
   useStatic(rockMesh, items.rocks, placeRock);
   useStatic(spongeMesh, items.sponges, placeCoral, coralColor);
   useStatic(fanMesh, items.fans, placeCoral, coralColor);
   useStatic(kelpMesh, items.kelp, placeKelp);
+  useStatic(seaweedMesh, items.seaweed, placeSeaweed);
 
   return (
     <>
@@ -191,6 +202,12 @@ const SeaBed = ({ lowQuality }) => {
         key={`k${items.kelp.length}`}
         ref={kelpMesh}
         args={[KELP, MATERIALS.kelp, items.kelp.length]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        key={`w${items.seaweed.length}`}
+        ref={seaweedMesh}
+        args={[SEAWEED, MATERIALS.seaweed, items.seaweed.length]}
         frustumCulled={false}
       />
     </>

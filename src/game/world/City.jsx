@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Sparkles } from "@react-three/drei";
+import { Object3D, Vector3 } from "three";
 import Alien from "./Alien";
 import BeachSet from "./BeachSet";
 import Billboards from "./Billboards";
@@ -15,7 +17,8 @@ import Vegetation from "./props/Vegetation";
 import MicroIsland from "../quest/MicroIsland";
 import Pieces from "../quest/Pieces";
 import { city, MAP_HALF } from "../config/cityLayout";
-import { useGameStore } from "../store/useGameStore";
+import { gameRefs, useGameStore } from "../store/useGameStore";
+import { SUN_POSITION } from "./bakedShade";
 
 // En calidad baja: todos los de plaza, 6 de calle y la mitad de los de playa y animales
 const lowQualityAliens = () => {
@@ -34,11 +37,50 @@ const LIGHTS = {
   dino: { ambient: ["#ffd8b0", 0.6], sky: "#ffcf96", ground: "#3a4a24", hemi: 0.85, sun: ["#ffe6c2", 1.7] },
 };
 
+// El sol proyecta una sola sombra real, pequeña, alrededor del coche: su cámara
+// de sombra (±SHADOW_HALF) se mueve con él. El resto de sombras están horneadas.
+const SUN_OFFSET = new Vector3(...SUN_POSITION).normalize().multiplyScalar(60);
+const SHADOW_HALF = 20;
+const SHADOW_SNAP = (SHADOW_HALF * 2) / 1024; // un texel: evita que la sombra tiemble
+
+// Un último mapa de sombra vacío y luego no se vuelve a calcular
+const freezeShadows = (gl, scene) => {
+  scene.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
+  gl.shadowMap.needsUpdate = true;
+  requestAnimationFrame(() => {
+    gl.shadowMap.autoUpdate = false;
+  });
+};
+
 const AreaLights = () => {
   const area = useGameStore((s) => s.area);
+  const lowQuality = useGameStore((s) => s.lowQuality);
+  const dynamicShadows = useGameStore((s) => s.dynamicShadows);
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const ambient = useRef(null);
   const hemi = useRef(null);
   const sun = useRef(null);
+  const target = useMemo(() => new Object3D(), []);
+
+  useFrame(() => {
+    const light = sun.current;
+    const car = gameRefs.car;
+    if (!light || !car || lowQuality) return;
+    const p = car.translation();
+    const x = Math.round(p.x / SHADOW_SNAP) * SHADOW_SNAP;
+    const z = Math.round(p.z / SHADOW_SNAP) * SHADOW_SNAP;
+    target.position.set(x, 0, z);
+    light.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+  });
+
+  // Si cae el FPS: nadie proyecta sombra y el mapa se deja de actualizar (sin recompilar shaders)
+  useEffect(() => {
+    if (dynamicShadows || lowQuality) return;
+    freezeShadows(gl, scene);
+  }, [dynamicShadows, lowQuality, gl, scene]);
   useEffect(() => {
     const l = LIGHTS[area] ?? LIGHTS.island;
     ambient.current.color.set(l.ambient[0]);
@@ -53,7 +95,24 @@ const AreaLights = () => {
     <>
       <ambientLight ref={ambient} intensity={0.6} color="#6b5b9a" />
       <hemisphereLight ref={hemi} args={["#4a2a8a", "#05030a", 0.9]} />
-      <directionalLight ref={sun} position={[20, 40, 10]} intensity={1.2} color="#b8a8ff" />
+      <primitive object={target} />
+      <directionalLight
+        ref={sun}
+        position={SUN_POSITION}
+        intensity={1.2}
+        color="#b8a8ff"
+        target={target}
+        castShadow={!lowQuality}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-SHADOW_HALF}
+        shadow-camera-right={SHADOW_HALF}
+        shadow-camera-top={SHADOW_HALF}
+        shadow-camera-bottom={-SHADOW_HALF}
+        shadow-camera-near={1}
+        shadow-camera-far={140}
+      />
     </>
   );
 };

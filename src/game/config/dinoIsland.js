@@ -73,6 +73,8 @@ const ANKY_SCREENS = [
   [-42 * S, 52 * S],
   [48 * S, -56 * S],
   [-88 * S, -38 * S],
+  [44 * S, 64 * S],
+  [84 * S, -24 * S],
 ];
 // Fosa del kraken: en el mar, al noreste de la pantalla
 const KRAKEN_ANGLE = -0.55;
@@ -165,25 +167,92 @@ const hills = (x, z) => {
   return Math.max(0, Math.min(2, h)) * (1 - flat);
 };
 
+// Barrancos secos: cauces hundidos entre dos lomas que bajan hasta la playa y
+// siguen en el mar como cañones. Fuera del bucle del sendero, del nido y del portal.
+const RAVINES = [
+  [
+    [-62, -28],
+    [-70, -48],
+    [-84, -62],
+    [-96, -76],
+  ],
+  [
+    [38, 22],
+    [44, 44],
+    [54, 64],
+    [66, 88],
+  ],
+].map((pts) => pts.map(([u, v]) => dinoWorld([u * S, v * S])));
+export const DINO_RAVINE_HALF = 6.5; // medio ancho del cauce
+const RAVINE_HALF = DINO_RAVINE_HALF;
+const RAVINE_BED = 0.05; // altura del fondo (seco: por encima del agua)
+const RAVINE_BANK = 4; // altura de las lomas que lo encajonan
+export const distToRavine = (x, z) => Math.min(...RAVINES.map((pts) => distToPolyline(x, z, pts, false)));
+const ravine = (x, z, h, s) => {
+  const d = distToRavine(x, z);
+  if (d > RAVINE_HALF + 12) return h;
+  const inland = smoothstep(2, 24, s);
+  // Lomas a los lados del cauce (paredes empinadas por dentro, ladera suave por
+  // fuera) y el cauce hundido
+  const bank = smoothstep(RAVINE_HALF * 0.7, RAVINE_HALF + 1.5, d) * (1 - smoothstep(RAVINE_HALF + 2.5, RAVINE_HALF + 12, d));
+  const cut = 1 - smoothstep(RAVINE_HALF * 0.45, RAVINE_HALF, d);
+  const raised = h + bank * RAVINE_BANK * inland;
+  return raised + (RAVINE_BED - raised) * cut;
+};
+
 // Suelo de la isla (null = agua profunda)
 export const dinoGround = (x, z) => {
   const s = dinoShoreDistance(x, z);
-  if (s >= 0) return hills(x, z) * smoothstep(0, 14, s);
+  if (s >= 0) return ravine(x, z, hills(x, z) * smoothstep(0, 14, s), s);
   if (s > -DINO_BEACH) return (s / DINO_BEACH) * SHORE_DEPTH;
   return null;
 };
 
+// Cañones submarinos: siguen a los barrancos mar adentro (y uno más al oeste);
+// se ensanchan y se hacen más hondos al alejarse de la orilla
+const CANYONS = [
+  ...RAVINES.map((pts) => {
+    const [u, v] = local(...pts[pts.length - 1]);
+    return Math.atan2(v, u);
+  }),
+  2.75,
+];
+const CANYON_MAX = 16;
+const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const canyonFloor = (x, z, sea, beyond) => {
+  if (beyond < -4) return sea;
+  const [a, r] = dinoPolar(x, z);
+  let floor = sea;
+  CANYONS.forEach((ac) => {
+    const across = angleGap(a, ac) * r;
+    const half = 7 + beyond * 0.08;
+    if (across > half) return;
+    const f = (1 - smoothstep(half * 0.35, half, across)) * smoothstep(-4, 10, beyond);
+    const bottom = -Math.min(CANYON_MAX, 6 + beyond * 0.16);
+    floor = Math.min(floor, sea + (bottom - sea) * f);
+  });
+  return floor;
+};
+
 // Fondo bajo el agua (siempre devuelve una altura)
 const distToKraken = (x, z) => Math.hypot(x - KRAKEN.center[0], z - KRAKEN.center[1]);
+const DROP_OFF = 7; // el talud: más allá de la plataforma el fondo baja otro tanto
 export const dinoFloor = (x, z) => {
   const h = dinoGround(x, z);
   if (h !== null) return h;
   const beyond = -dinoShoreDistance(x, z) - DINO_BEACH;
-  const sea = Math.max(-SEABED_DEPTH, -SHORE_DEPTH - (beyond / SEABED_RUN) * (SEABED_DEPTH - SHORE_DEPTH));
+  const shelf = Math.max(-SEABED_DEPTH, -SHORE_DEPTH - (beyond / SEABED_RUN) * (SEABED_DEPTH - SHORE_DEPTH));
+  const sea = canyonFloor(x, z, shelf - DROP_OFF * smoothstep(SEABED_RUN + 18, SEABED_RUN + 52, beyond), beyond);
   // Fosa del kraken: paredes empinadas que bajan a la oscuridad
   const pit = 1 - smoothstep(KRAKEN.radius * 0.35, KRAKEN.radius, distToKraken(x, z));
-  return sea + (-KRAKEN.depth - sea) * pit;
+  return Math.min(sea, sea + (-KRAKEN.depth - sea) * pit);
 };
+
+// Hasta dónde baja el coche en modo submarino: en aguas hondas (cañones, talud,
+// fosa) puede bajar más que en la plataforma
+export const DINO_DIVE_DEPTH = -6.5;
+export const dinoDiveLimit = (floor, shallowLimit) =>
+  shallowLimit + (DINO_DIVE_DEPTH - shallowLimit) * smoothstep(-4.5, -8, floor);
 
 // Altura a la que caminan los dinosaurios (en el agua, el fondo)
 export const dinoY = (x, z) => dinoFloor(x, z);
@@ -275,8 +344,25 @@ const around = (place, k, n, spread = 0.6) => {
   return [place.center[0] + Math.cos(a) * place.radius * spread, place.center[1] + Math.sin(a) * place.radius * spread];
 };
 
-export const TRIKES = [0, 1, 2, 3].map((k) => ({ id: k, home: MEADOW, start: around(MEADOW, k, 4, 0.5), scale: 1 }));
-export const RAPTORS = [0, 1, 2].map((k) => ({ id: k, home: NEST, start: around(NEST, k, 3, 0.45), slot: k }));
+// Dos T-Rex: el segundo empieza en el lado opuesto del sendero y lo recorre al revés
+export const TREXES = [
+  { id: 0, startIdx: 0, dir: 1 },
+  { id: 1, startIdx: TRAIL_SAMPLES / 2, dir: -1 },
+];
+const TRIKE_COUNT = 7;
+const RAPTOR_COUNT = 5;
+export const TRIKES = Array.from({ length: TRIKE_COUNT }, (_, k) => ({
+  id: k,
+  home: MEADOW,
+  start: around(MEADOW, k, TRIKE_COUNT, 0.5),
+  scale: 1,
+}));
+export const RAPTORS = Array.from({ length: RAPTOR_COUNT }, (_, k) => ({
+  id: k,
+  home: NEST,
+  start: around(NEST, k, RAPTOR_COUNT, 0.45),
+  slot: k,
+}));
 export const ANKYS = ANKY_HOMES.map((home, k) => ({ id: k, home, start: home.center }));
 export const PTEROS = [
   { center: VOLCANO.center, radius: 32, height: 19, speed: 0.3, phase: 0 },
@@ -284,6 +370,8 @@ export const PTEROS = [
   { center: DINO_CENTER, radius: 104, height: 15, speed: 0.1, phase: 1 },
   { center: DINO_CENTER, radius: 86, height: 18, speed: -0.12, phase: 4 },
   { center: MEADOW.center, radius: 26, height: 14, speed: 0.36, phase: 3 },
+  { center: NEST.center, radius: 24, height: 13, speed: -0.33, phase: 5 },
+  { center: DINO_CENTER, radius: 64, height: 20, speed: 0.15, phase: 2.5 },
 ];
 
 // --- Mar de la isla: fondo (rocas, esponjas, abanicos, algas), animales y la fosa del kraken
@@ -371,4 +459,22 @@ const generateSea = (seed) => {
   return { rocks, corals, kelp, schools, ammonites, plesios, glows };
 };
 
-export const dinoSea = generateSea(1998);
+// Matas de algas cerca de la orilla, con su propia semilla (no mueve el resto
+// del mar). Solo donde hay al menos 0.5 de agua y fuera de la fosa del kraken.
+const generateSeaweed = (seed) => {
+  const rand = mulberry32(seed);
+  const range = (a, b) => a + rand() * (b - a);
+  const list = [];
+  for (let n = 0; n < 420 && list.length < 300; n++) {
+    const a = rand() * Math.PI * 2;
+    const [x, z] = dinoSeaPoint(a, range(DINO_BEACH - 2, DINO_BEACH + 18));
+    if (distToKraken(x, z) < KRAKEN.radius + 3) continue;
+    const y = dinoFloor(x, z);
+    const room = WATER_LEVEL - y - 0.1;
+    if (room < 0.5) continue;
+    list.push({ x, z, y, height: Math.max(0.5, Math.min(range(1.2, 2.8), room)), width: range(0.85, 1.3), flip: rand() < 0.5 });
+  }
+  return list;
+};
+
+export const dinoSea = { ...generateSea(1998), seaweed: generateSeaweed(7777) };

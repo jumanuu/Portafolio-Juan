@@ -17,6 +17,7 @@ import { groups } from "../../config/collisionGroups";
 import { groundHeight } from "../../config/islandShape";
 import { crashAt, useGameStore } from "../../store/useGameStore";
 import { useTreeFall } from "./useTreeFall";
+import { withGroundAO } from "../bakedShade";
 import { getGroundTexture } from "../groundTextures";
 
 const groundY = (x, z) => Math.max(groundHeight(x, z) ?? 0, -0.6);
@@ -146,14 +147,17 @@ const createFronds = () => {
 const TRUNK_GEOMETRY = createTrunk();
 const FROND_GEOMETRY = createFronds();
 const PALM_BARK = getGroundTexture("bark", [1, 4]);
-const TRUNK_MATERIAL = new MeshStandardMaterial({
-  map: PALM_BARK,
-  color: "#a08aa0",
-  emissiveMap: PALM_BARK,
-  emissive: "#5a3a50",
-  emissiveIntensity: 0.3,
-  roughness: 0.85,
-});
+const TRUNK_MATERIAL = withGroundAO(
+  new MeshStandardMaterial({
+    map: PALM_BARK,
+    color: "#a08aa0",
+    emissiveMap: PALM_BARK,
+    emissive: "#5a3a50",
+    emissiveIntensity: 0.3,
+    roughness: 0.85,
+  }),
+  { height: 1.4, min: 0.45 }
+);
 
 const Palms = ({ palms }) => {
   const trunks = useRef(null);

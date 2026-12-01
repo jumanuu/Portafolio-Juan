@@ -7,6 +7,7 @@ import { city, MAP_HALF, isBlocked, nearestRoadPoint } from "../config/cityLayou
 import { groundHeight } from "../config/islandShape";
 import { groups } from "../config/collisionGroups";
 import { gameRefs, getImpactVelocity } from "../store/useGameStore";
+import ShadowCaster from "./ShadowCaster";
 import { getNeonMaterial, neon } from "./materials";
 
 // Geometrías compartidas por todos los aliens
@@ -339,7 +340,9 @@ const Alien = ({ data }) => {
         collisionGroups={groups.sensor}
         onIntersectionEnter={handleHit}
       />
-      <Model data={data} legLRef={legL} legRRef={legR} armLRef={armL} armRRef={armR} starsRef={stars} />
+      <ShadowCaster>
+        <Model data={data} legLRef={legL} legRRef={legR} armLRef={armL} armRRef={armR} starsRef={stars} />
+      </ShadowCaster>
     </RigidBody>
   );
 };

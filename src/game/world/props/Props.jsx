@@ -1,29 +1,53 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
-import { Color, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry } from "three";
+import { BufferAttribute, Color, CylinderGeometry, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import Prop from "./Prop";
 import { useTreeFall } from "./useTreeFall";
 import { getGroundTexture } from "../groundTextures";
+import { SUN_POSITION, withGroundAO } from "../bakedShade";
 import { city } from "../../config/cityLayout";
 import { groups } from "../../config/collisionGroups";
 import { crashAt, useGameStore } from "../../store/useGameStore";
 
 const TRUNK = new CylinderGeometry(0.1, 0.22, 1, 7);
-const CANOPY = new SphereGeometry(1, 14, 10);
+TRUNK.translate(0, 0.5, 0); // base en y = 0 (para la oclusión de contacto)
+
+// Copa facetada: icosaedro con cada cara sombreada según el sol (horneado en
+// colores por vértice, porque el material no usa luces)
+const createCanopy = () => {
+  const g = new IcosahedronGeometry(1, 1).toNonIndexed();
+  g.computeVertexNormals();
+  const sun = new Vector3(...SUN_POSITION).normalize();
+  const n = g.attributes.normal;
+  const colors = new Float32Array(n.count * 3);
+  const normal = new Vector3();
+  for (let i = 0; i < n.count; i += 3) {
+    normal.set(n.getX(i), n.getY(i), n.getZ(i));
+    const light = 0.5 + 0.38 * Math.max(0, normal.dot(sun)) + 0.12 * Math.max(0, normal.y);
+    for (let k = 0; k < 3; k++) colors.set([light, light, light], (i + k) * 3);
+  }
+  g.setAttribute("color", new BufferAttribute(colors, 3));
+  return g;
+};
+const CANOPY = createCanopy();
 // Corteza en los troncos y hojas en las copas (la copa toma el color neón de
 // cada árbol: la textura de hojas es gris y solo marca luces y sombras)
 const BARK = getGroundTexture("bark", [2, 3]);
-const TRUNK_MATERIAL = new MeshStandardMaterial({
-  map: BARK,
-  color: "#9a86b0",
-  emissiveMap: BARK,
-  emissive: "#6a5080",
-  emissiveIntensity: 0.25,
-  roughness: 0.9,
-});
+const TRUNK_MATERIAL = withGroundAO(
+  new MeshStandardMaterial({
+    map: BARK,
+    color: "#9a86b0",
+    emissiveMap: BARK,
+    emissive: "#6a5080",
+    emissiveIntensity: 0.25,
+    roughness: 0.9,
+  }),
+  { height: 1.2, min: 0.45 }
+);
 const CANOPY_MATERIAL = new MeshBasicMaterial({
   map: getGroundTexture("leaves", [2, 1]),
   color: "#ffffff",
+  vertexColors: true,
   toneMapped: false,
   transparent: true,
   opacity: 0.92,
@@ -42,7 +66,7 @@ const Trees = () => {
     const dummy = new Object3D();
     const color = new Color();
     trees.forEach((t, i) => {
-      dummy.position.set(t.x, t.height / 2, t.z);
+      dummy.position.set(t.x, 0, t.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, t.height, 1);
       dummy.updateMatrix();

@@ -7,6 +7,7 @@ import {
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
+  MeshStandardMaterial,
   Path,
   Shape,
   ShapeGeometry,
@@ -22,20 +23,21 @@ import {
   MICRO_SHORE_OUTLINE,
   MOAT_INNER,
   MOAT_OUTER,
+  offRoad,
   PLAZA_RADIUS,
   ROAD_HALF_WIDTH,
+  ROAD_OUTER,
   ROADS,
   SEABED_DEPTH,
   SHORE_DEPTH,
   SHORE_OUTLINE,
-  SIDEWALK_WIDTH,
   SKILLS_CENTER,
 } from "../config/islandShape";
 import { zones } from "../config/zones";
 import { getGroundTexture, getSeaFloorMaterial, setWorldUV } from "./groundTextures";
+import { withBakedShade } from "./bakedShade";
+import { getIslandShade } from "./islandShade";
 import { getEdgeMaterial, getNeonMaterial } from "./materials";
-
-const ROAD_OUTER = ROAD_HALF_WIDTH + SIDEWALK_WIDTH;
 
 const BRIDGE_REACH = 1.5; // el puente (visual) sobresale del foso por cada lado
 // TriMeshFlags.FIX_INTERNAL_EDGES de rapier (incluye MERGE_DUPLICATE_VERTICES)
@@ -45,21 +47,26 @@ const BRIDGE_COLLIDER_REACH = 0.5; // su collider apenas se solapa con la tierra
 const TILE = { pavers: 16, sidewalk: 9, asphalt: 9, sand: 12, grass: 7 };
 
 // Material con textura: `color` la tiñe para la noche y una parte de la propia
-// textura se suma como emisión para que se lea con poca luz
+// textura se suma como emisión para que se lea con poca luz. Lleva la sombra
+// horneada de la isla (world/islandShade.js). Se cachea: los suelos iguales comparten material.
+const texturedCache = new Map();
 const texturedMaterial = (name, { color = "#ffffff", glow = 0.15, roughness = 0.9, metalness = 0.05, ...rest } = {}) => {
-  const map = getGroundTexture(name);
-  return (
-    <meshStandardMaterial
-      map={map}
-      color={color}
-      emissiveMap={map}
-      emissive={color}
-      emissiveIntensity={glow}
-      roughness={roughness}
-      metalness={metalness}
-      {...rest}
-    />
-  );
+  const key = JSON.stringify([name, color, glow, roughness, metalness, rest.side ?? 0]);
+  if (!texturedCache.has(key)) {
+    const map = getGroundTexture(name);
+    const material = new MeshStandardMaterial({
+      map,
+      color,
+      emissiveMap: map,
+      emissive: color,
+      emissiveIntensity: glow,
+      roughness,
+      metalness,
+      ...rest,
+    });
+    texturedCache.set(key, withBakedShade(material, getIslandShade()));
+  }
+  return <primitive object={texturedCache.get(key)} attach="material" />;
 };
 
 // --- Ayudas de geometría -----------------------------------------------------
@@ -182,11 +189,14 @@ const crosswalk = (p, f, out) => {
   }
 };
 
+// Círculo de segmentos; los tramos que pisan una carretera no se dibujan
 const circleLine = ([cx, cz], r, y, segments = 64) => {
   const pos = [];
   for (let i = 0; i < segments; i++) {
     const a0 = (i / segments) * Math.PI * 2;
     const a1 = ((i + 1) / segments) * Math.PI * 2;
+    const am = (a0 + a1) / 2;
+    if (!offRoad(cx + Math.cos(am) * r, cz + Math.sin(am) * r)) continue;
     pos.push(cx + Math.cos(a0) * r, y, cz + Math.sin(a0) * r, cx + Math.cos(a1) * r, y, cz + Math.sin(a1) * r);
   }
   return pos;
@@ -442,31 +452,31 @@ const Ground = () => {
       </RigidBody>
 
       {/* Suelo de la ciudad (adoquines), islote, playa y fondo marino */}
-      <mesh geometry={terrain.land}>{texturedMaterial("pavers", { color: "#857d9e", glow: 0.2 })}</mesh>
-      <mesh geometry={terrain.islet}>{texturedMaterial("pavers", { color: "#857d9e", glow: 0.2 })}</mesh>
-      <mesh geometry={terrain.beach}>
+      <mesh receiveShadow geometry={terrain.land}>{texturedMaterial("pavers", { color: "#857d9e", glow: 0.2 })}</mesh>
+      <mesh receiveShadow geometry={terrain.islet}>{texturedMaterial("pavers", { color: "#857d9e", glow: 0.2 })}</mesh>
+      <mesh receiveShadow geometry={terrain.beach}>
         {texturedMaterial("sand", { color: "#f2e2cc", glow: 0.35, roughness: 1, side: DoubleSide })}
       </mesh>
       <mesh geometry={terrain.seabed} material={getSeaFloorMaterial()} />
-      <mesh geometry={terrain.microLand}>{texturedMaterial("grass", { color: "#cfe8c0", glow: 0.3, roughness: 1 })}</mesh>
-      <mesh geometry={terrain.microBeach}>
+      <mesh receiveShadow geometry={terrain.microLand}>{texturedMaterial("grass", { color: "#cfe8c0", glow: 0.3, roughness: 1 })}</mesh>
+      <mesh receiveShadow geometry={terrain.microBeach}>
         {texturedMaterial("sand", { color: "#a89c92", glow: 0.22, roughness: 1, side: DoubleSide })}
       </mesh>
       <mesh geometry={terrain.microSeabed} material={getSeaFloorMaterial()} />
       <Moat />
 
       {/* Zonas verdes y plazas */}
-      <mesh geometry={roads.parks}>{texturedMaterial("grass", { color: "#d8ffc8", glow: 0.4, roughness: 1 })}</mesh>
-      <mesh geometry={roads.plazas}>{texturedMaterial("pavers", { color: "#a097bd", glow: 0.24 })}</mesh>
+      <mesh receiveShadow geometry={roads.parks}>{texturedMaterial("grass", { color: "#d8ffc8", glow: 0.4, roughness: 1 })}</mesh>
+      <mesh receiveShadow geometry={roads.plazas}>{texturedMaterial("pavers", { color: "#a097bd", glow: 0.24 })}</mesh>
       <lineSegments geometry={roads.plazaEdges} material={getEdgeMaterial("#b88cff", 1.5)} />
-      <mesh geometry={roads.pads}>{texturedMaterial("pavers", { color: "#584f72", glow: 0.12 })}</mesh>
+      <mesh receiveShadow geometry={roads.pads}>{texturedMaterial("pavers", { color: "#584f72", glow: 0.12 })}</mesh>
       <lineSegments geometry={roads.padEdges} material={getEdgeMaterial("#5a3a9a", 1)} />
 
       {/* Carreteras */}
-      <mesh geometry={roads.sidewalk}>
+      <mesh receiveShadow geometry={roads.sidewalk}>
         {texturedMaterial("pavers", { color: "#958cb2", glow: 0.22, side: DoubleSide })}
       </mesh>
-      <mesh geometry={roads.asphalt}>
+      <mesh receiveShadow geometry={roads.asphalt}>
         {texturedMaterial("asphalt", { color: "#c9c2dc", glow: 0.3, metalness: 0.15, side: DoubleSide })}
       </mesh>
       <mesh geometry={roads.edges} material={getNeonMaterial("#1a7dff", 1.3)} />

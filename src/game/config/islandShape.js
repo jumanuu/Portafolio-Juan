@@ -25,6 +25,7 @@ export const SECTION_SCREEN = {
   freelance: [47, -55],
   education: [76, 36],
   contact: [102, -8],
+  feedback: [-40, 52],
 };
 export const SECTION_POSITIONS = Object.fromEntries(
   Object.entries(SECTION_SCREEN).map(([id, p]) => [id, toWorld(p)])
@@ -205,6 +206,12 @@ export const nearestOnRoads = (x, z) => {
 };
 
 export const distToRoad = (x, z) => nearestOnRoads(x, z).dist;
+
+// Ancho de la carretera con sus aceras (desde el eje)
+export const ROAD_OUTER = ROAD_HALF_WIDTH + SIDEWALK_WIDTH;
+// Fuera del asfalto y las aceras: las líneas y anillos del suelo (plazas, foso,
+// zonas) se cortan donde pasa una carretera para no dibujarse encima
+export const offRoad = (x, z, pad = 0.3) => distToRoad(x, z) > ROAD_OUTER + pad;
 
 export const nearestRoadPoint = (x, z) => {
   const p = nearestOnRoads(x, z);

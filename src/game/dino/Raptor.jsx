@@ -22,11 +22,14 @@ import {
   toastEvery,
   turnToward,
 } from "./dinoLogic";
+import { fleeYaw, herdAlarm, stepFlee } from "./dinoFights";
 import { RaptorModel } from "./dinoModels";
 
 // Velociraptor: vive en el nido. A velocidad normal esquiva el coche de un
 // salto; si lo chocas sale volando como un alien. Con el turbo pisado corre
 // junto al coche en formación hasta que lo sueltas.
+// Si un T-Rex ataca a uno, este pelea saltando a su alrededor y el resto de la
+// manada sale corriendo (dinoFights.js).
 
 const WANDER_SPEED = 3;
 const RETURN_SPEED = 8;
@@ -45,7 +48,14 @@ const SLOTS = [
   [3.4, -0.4],
   [-3.4, -0.4],
   [6.6, -3.6],
+  [-6.6, -3.6],
+  [0, -6.8],
 ];
+// Peleas con el T-Rex
+const FIGHT_ORBIT = 4.4; // radio al que salta alrededor del T-Rex
+const FIGHT_SPEED = 11;
+const SCATTER_SPEED = 16;
+const FLEE_SPEED = 14;
 
 const Raptor = ({ data }) => {
   const body = useRef(null);
@@ -71,6 +81,12 @@ const Raptor = ({ data }) => {
         target: [...data.start],
         dodge: { x: 0, z: 0 },
         phase: Math.random() * 6,
+        kind: "raptor",
+        fight: null, // pelea con un T-Rex (dinoFights.js)
+        flee: null,
+        huntedBy: null,
+        scatterRex: null, // T-Rex del que huye la manada
+        orbit: Math.random() * Math.PI * 2, // ángulo alrededor del T-Rex en la pelea
       };
       gameRefs.dino.all[`raptor${data.id}`] = st.current;
     }
@@ -123,6 +139,22 @@ const Raptor = ({ data }) => {
 
     const canJoin =
       car && car.boost && car.onLand && car.speed > JOIN_SPEED && Math.hypot(car.x - s.pos.x, car.z - s.pos.z) < JOIN_RANGE;
+
+    // Peleas con el T-Rex: pelear, huir o salir corriendo con la manada
+    const calm = s.mode === "idle" || s.mode === "return" || s.mode === "slow" || s.mode === "dodge" || s.mode === "alert";
+    if (s.mode !== "knocked" && s.mode !== "gettingUp") {
+      if (s.fight && s.mode !== "fight") {
+        setMode(s, "fight");
+      } else if (!s.fight && s.flee && s.mode !== "flee") {
+        setMode(s, "flee");
+      } else if (calm) {
+        const alarm = herdAlarm("raptor", s);
+        if (alarm) {
+          s.scatterRex = alarm.rex;
+          setMode(s, "scatter");
+        }
+      }
+    }
 
     if (s.mode === "knocked") {
       if (isLost(rb)) {
@@ -220,6 +252,48 @@ const Raptor = ({ data }) => {
             s.vel = { x: vx, z: vz };
             s.speed = Math.hypot(vx, vz);
             if (s.speed > 1) s.yaw = lerpAngle(s.yaw, Math.atan2(vx, vz), Math.min(1, dt * 10));
+          }
+        }
+      } else if (s.mode === "fight") {
+        // Salta alrededor del T-Rex dando patadas, siempre mirándolo
+        const rex = s.fight.rex;
+        s.orbit += dt * 1.6;
+        const tx = rex.pos.x + Math.sin(s.orbit) * FIGHT_ORBIT;
+        const tz = rex.pos.z + Math.cos(s.orbit) * FIGHT_ORBIT;
+        const dx = tx - s.pos.x;
+        const dz = tz - s.pos.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(d, FIGHT_SPEED * dt);
+        if (d > 0.01 && canWalk(s.pos.x + (dx / d) * step, s.pos.z + (dz / d) * step)) {
+          s.pos.x += (dx / d) * step;
+          s.pos.z += (dz / d) * step;
+        }
+        s.speed = Math.min(FIGHT_SPEED, d * 6);
+        s.yaw = lerpAngle(s.yaw, Math.atan2(rex.pos.x - s.pos.x, rex.pos.z - s.pos.z), Math.min(1, dt * 10));
+        lift = Math.abs(Math.sin(s.timer * 7)) * 0.8;
+      } else if (s.mode === "scatter" || s.mode === "flee") {
+        // Corre lejos del T-Rex: la manada mientras dura la pelea, la víctima FLEE_TIME s
+        const scatter = s.mode === "scatter";
+        const rex = s.scatterRex;
+        if (scatter && (!rex || !rex.fight)) {
+          s.scatterRex = null;
+          s.target = randomIn(data.home, 0.7);
+          setMode(s, "return");
+        } else {
+          const away = scatter ? Math.atan2(s.pos.x - rex.pos.x, s.pos.z - rex.pos.z) : fleeYaw(s);
+          s.yaw = turnToward(s.yaw, away + (s.detour || 0), 6 * dt);
+          s.speed = approach(s.speed, scatter ? SCATTER_SPEED : FLEE_SPEED, 20 * dt);
+          if (stepForward(s.pos, s.yaw, s.speed, dt)) {
+            s.detour = (s.detour || 0) * Math.exp(-dt);
+          } else {
+            s.detour = (s.detour || 0) + 2 * dt; // agua delante: corre más de lado
+            s.speed *= 0.5;
+          }
+          s.vel = { x: Math.sin(s.yaw) * s.speed, z: Math.cos(s.yaw) * s.speed };
+          if (!scatter && stepFlee(s, dt)) {
+            s.detour = 0;
+            s.target = randomIn(data.home, 0.7);
+            setMode(s, "return");
           }
         }
       } else if (s.mode === "slow") {

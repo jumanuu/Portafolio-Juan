@@ -39,6 +39,7 @@ const releaseFocus = (e) => {
 const Game = ({ onClassic }) => {
   const lowQuality = useGameStore((s) => s.lowQuality);
   const setBloom = useGameStore((s) => s.setBloom);
+  const setDynamicShadows = useGameStore((s) => s.setDynamicShadows);
   const sky = useGameStore((s) => (s.area === "dino" ? DINO_SKY : "#0b0710"));
   const debug = useMemo(() => new URLSearchParams(window.location.search).has("debug"), []);
 
@@ -57,11 +58,18 @@ const Game = ({ onClassic }) => {
         <Canvas
           className="game-canvas"
           dpr={lowQuality ? 1 : [1, 1.75]}
+          shadows={lowQuality ? false : "soft"}
           gl={{ antialias: !lowQuality, powerPreference: "high-performance" }}
         >
           <color attach="background" args={[sky]} />
           <fog attach="fog" args={[sky, 80, 175]} />
-          <PerformanceMonitor onDecline={() => setBloom(false)} flipflops={2} />
+          <PerformanceMonitor
+            onDecline={() => {
+              setBloom(false);
+              setDynamicShadows(false);
+            }}
+            flipflops={2}
+          />
           <Suspense fallback={null}>
             <Physics gravity={[0, -25, 0]} debug={debug}>
               <City />

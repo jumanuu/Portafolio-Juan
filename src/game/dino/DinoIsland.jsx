@@ -29,7 +29,10 @@ import {
   DINO_PORTAL,
   DINO_MAX_RADIUS,
   DINO_PORTAL_YAW,
+  DINO_RAVINE_HALF,
   DINO_SEA_OUTER,
+  distToRavine,
+  MEADOW,
   dinoContent,
   dinoFloor,
   dinoGround,
@@ -40,17 +43,20 @@ import {
   SPUR,
   TRAIL,
   TRAIL_HALF,
+  TREXES,
   TRIKES,
   VOLCANO,
 } from "../config/dinoIsland";
 import { ARCH_INNER, PIECE_IDS } from "../config/quest";
-import { SHORE_DEPTH, WATER_LEVEL } from "../config/islandShape";
+import { WATER_LEVEL } from "../config/islandShape";
 import { crashAt, useGameStore } from "../store/useGameStore";
 import { getGroundTexture, getSeaFloorMaterial, setWorldUV } from "../world/groundTextures";
-import { getEdgeMaterial, getGlowTexture, getNeonMaterial, neon } from "../world/materials";
+import { getGlowTexture, getNeonMaterial, neon } from "../world/materials";
 import { getWaterMaterial } from "../world/waterMaterial";
 import { PortalArch } from "../quest/Portal";
 import { useTreeFall } from "../world/props/useTreeFall";
+import { withBakedShade, withGroundAO } from "../world/bakedShade";
+import { getDinoShade } from "./dinoShade";
 import { crossReturnPortal } from "../quest/questLogic";
 import Ankylosaurus from "./Ankylosaurus";
 import DinoSea from "./DinoSea";
@@ -111,8 +117,35 @@ const polarGrid = (rings, radiusAt, heightAt) => {
   return g;
 };
 
+// Color por vértice de la hierba (se calcula una vez): manchas grandes de luz,
+// claros en el prado, cumbres algo más cálidas y hondonadas y orilla más frescas
+const paintMeadow = (g) => {
+  const pos = g.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const broad = Math.sin(x * 0.045 + z * 0.02) * Math.cos(z * 0.05 - x * 0.015);
+    const meadow = Math.max(0, 1 - Math.hypot(x - MEADOW.center[0], z - MEADOW.center[1]) / (MEADOW.radius * 1.3));
+    const volcano = Math.max(0, 1 - Math.hypot(x - VOLCANO.center[0], z - VOLCANO.center[1]) / (VOLCANO.radius * 1.6));
+    const a = Math.atan2(z - DINO_CENTER[1], x - DINO_CENTER[0]);
+    const shore = Math.max(0, Math.hypot(x - DINO_CENTER[0], z - DINO_CENTER[1]) / dinoRadius(a) - 0.85) / 0.15;
+    // Barrancos: el cauce y las paredes más oscuros, las crestas algo más claras
+    const rv = distToRavine(x, z);
+    const bed = 1 - Math.min(1, Math.max(0, (rv - DINO_RAVINE_HALF * 0.4) / (DINO_RAVINE_HALF * 0.9)));
+    const light =
+      1 + broad * 0.07 + meadow * 0.1 - volcano * 0.08 + Math.min(1, Math.max(-1, (y - 1) / 4)) * 0.08 - bed * 0.2;
+    colors[i * 3] = light * (1 + meadow * 0.04 + volcano * 0.05 + shore * 0.06);
+    colors[i * 3 + 1] = light;
+    colors[i * 3 + 2] = light * (1 - meadow * 0.04 - shore * 0.02);
+  }
+  g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  return g;
+};
+
 const createTerrain = () => {
-  const land = setWorldUV(polarGrid(64, (a, k) => k * dinoRadius(a), groundY), 7);
+  const land = paintMeadow(setWorldUV(polarGrid(64, (a, k) => k * dinoRadius(a), groundY), 12));
   const beach = setWorldUV(polarGrid(8, (a, k) => dinoRadius(a) + k * DINO_BEACH, dinoFloor), 12);
   const seabed = setWorldUV(polarGrid(40, (a, k) => dinoRadius(a) + DINO_BEACH + k * SEA_OUTER, dinoFloor), 12);
   return { land, beach, seabed };
@@ -151,21 +184,6 @@ const createTrail = (points, closed) => {
   return setWorldUV(g, 6);
 };
 
-// Espuma: donde la arena entra en el agua
-const createFoam = () => {
-  const k = (WATER_LEVEL / -SHORE_DEPTH) * DINO_BEACH;
-  const pos = [];
-  const at = (j) => {
-    const a = (j / SEGMENTS) * Math.PI * 2;
-    const [x, z] = dinoPolarPoint(a, dinoRadius(a) + k);
-    return [x, WATER_LEVEL + 0.04, z];
-  };
-  for (let j = 0; j < SEGMENTS; j++) pos.push(...at(j), ...at(j + 1));
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  return g;
-};
-
 const texturedMaterial = (name, color, glow = 0.08, extra = {}) => {
   const map = getGroundTexture(name);
   return new MeshStandardMaterial({ map, color, emissiveMap: map, emissive: color, emissiveIntensity: glow, roughness: 1, ...extra });
@@ -174,12 +192,14 @@ const texturedMaterial = (name, color, glow = 0.08, extra = {}) => {
 const Terrain = () => {
   const terrain = useMemo(() => createTerrain(), []);
   const trail = useMemo(() => [createTrail(TRAIL, true), createTrail(SPUR, false)], []);
-  const foam = useMemo(() => createFoam(), []);
   const materials = useMemo(
     () => ({
-      grass: texturedMaterial("grass", "#a7c27a"),
-      sand: texturedMaterial("sand", "#e8cf9e", 0.08, { side: DoubleSide }),
-      trail: texturedMaterial("sand", "#8f7a62", 0.04, { polygonOffset: true, polygonOffsetFactor: -2 }),
+      grass: withBakedShade(texturedMaterial("meadow", "#eef4e2", 0.06, { vertexColors: true }), getDinoShade()),
+      sand: withBakedShade(texturedMaterial("sand", "#e8cf9e", 0.08, { side: DoubleSide }), getDinoShade()),
+      trail: withBakedShade(
+        texturedMaterial("sand", "#8f7a62", 0.04, { polygonOffset: true, polygonOffsetFactor: -2 }),
+        getDinoShade()
+      ),
     }),
     []
   );
@@ -200,16 +220,15 @@ const Terrain = () => {
       <RigidBody type="fixed" colliders={false}>
         <TrimeshCollider args={collider} collisionGroups={groups.ground} friction={0.9} />
       </RigidBody>
-      <mesh geometry={terrain.land} material={materials.grass} />
-      <mesh geometry={terrain.beach} material={materials.sand} />
+      <mesh receiveShadow geometry={terrain.land} material={materials.grass} />
+      <mesh receiveShadow geometry={terrain.beach} material={materials.sand} />
       <mesh geometry={terrain.seabed} material={getSeaFloorMaterial()} />
       {trail.map((g, i) => (
-        <mesh key={i} geometry={g} material={materials.trail} />
+        <mesh key={i} receiveShadow geometry={g} material={materials.trail} />
       ))}
       <mesh rotation-x={-Math.PI / 2} position={[DINO_CENTER[0], WATER_LEVEL, DINO_CENTER[1]]} material={getWaterMaterial()} renderOrder={1}>
         <planeGeometry args={[waterSize, waterSize, 64, 64]} />
       </mesh>
-      <lineSegments geometry={foam} material={getEdgeMaterial("#fff1dc", 1.05)} />
     </>
   );
 };
@@ -287,7 +306,12 @@ const LAVA_FLOWS = createLavaFlows();
 const CRATER = new CircleGeometry(VOLCANO.crater - 1.5, 24);
 CRATER.rotateX(-Math.PI / 2);
 const PUFF = new SphereGeometry(1, 10, 8);
-const ROCK_MATERIAL = new MeshStandardMaterial({ color: "#4b3a33", roughness: 0.95, flatShading: true });
+// Oclusión de contacto en la base (world/bakedShade.js)
+const ROCK_MATERIAL = withGroundAO(new MeshStandardMaterial({ color: "#4b3a33", roughness: 0.95, flatShading: true }), {
+  base: -0.6,
+  height: 4,
+  min: 0.55,
+});
 const LAVA_FLOW_MATERIAL = new MeshBasicMaterial({ color: neon("#ff6a1a", 1.6), toneMapped: false, side: DoubleSide });
 const PUFFS = 14;
 
@@ -413,7 +437,7 @@ const CYCAD_FRONDS = createFronds(9, 2.2, 0.55, -0.35, 0.32);
 const FERN = createFronds(7, 1.2, 0.5, 0.05, 0.22);
 
 const BARK = getGroundTexture("bark", [1, 3]);
-const TRUNK_MATERIAL = new MeshStandardMaterial({ map: BARK, color: "#8a6a55", roughness: 0.9 });
+const TRUNK_MATERIAL = withGroundAO(new MeshStandardMaterial({ map: BARK, color: "#8a6a55", roughness: 0.9 }), { height: 1.5, min: 0.45 });
 
 const Plants = () => {
   const coniferTrunks = useRef(null);
@@ -428,7 +452,10 @@ const Plants = () => {
   const fernList = useMemo(() => (lowQuality ? ferns.filter((_, i) => i % 2 === 0) : ferns), [lowQuality]);
   const materials = useMemo(
     () => ({
-      canopy: new MeshStandardMaterial({ map: getGroundTexture("leaves", [2, 2]), color: "#ffffff", roughness: 0.85, flatShading: true }),
+      canopy: withGroundAO(
+        new MeshStandardMaterial({ map: getGroundTexture("leaves", [2, 2]), color: "#ffffff", roughness: 0.85, flatShading: true }),
+        { height: 1.4, min: 0.6 }
+      ),
       fronds: withSway(
         new MeshStandardMaterial({ map: getGroundTexture("leaves", [1, 1]), color: "#ffffff", roughness: 0.7, side: DoubleSide }),
         0.02
@@ -522,7 +549,11 @@ const Plants = () => {
 
 // --- Rocas y nido de los raptores --------------------------------------------
 const ROCK = new DodecahedronGeometry(1, 0);
-const STONE_MATERIAL = new MeshStandardMaterial({ color: "#7a6e64", roughness: 0.95, flatShading: true });
+const STONE_MATERIAL = withGroundAO(new MeshStandardMaterial({ color: "#7a6e64", roughness: 0.95, flatShading: true }), {
+  base: -0.9,
+  height: 1.4,
+  min: 0.5,
+});
 const NEST_RING = new TorusGeometry(2.2, 0.55, 6, 18);
 NEST_RING.rotateX(-Math.PI / 2);
 const NEST_MATERIAL = new MeshStandardMaterial({ color: "#6b4a2e", roughness: 1, flatShading: true });
@@ -605,7 +636,9 @@ const DinoIsland = () => {
       <Plants />
       <Rocks />
       <ReturnPortal />
-      <TRex />
+      {TREXES.map((d) => (
+        <TRex key={d.id} data={d} />
+      ))}
       {TRIKES.map((d) => (
         <Triceratops key={d.id} data={d} />
       ))}

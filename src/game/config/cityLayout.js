@@ -61,6 +61,7 @@ const SECTION_DISTRICT = {
   freelance: "midtown",
   education: "outskirts",
   contact: "outskirts",
+  feedback: "core",
 };
 
 // Formas de edificio por distrito (ver buildings/archetypes.js). Las torres

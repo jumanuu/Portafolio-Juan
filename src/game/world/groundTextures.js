@@ -66,47 +66,50 @@ const wrapped = (size, x, y, reach, fn) => {
 
 const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-// --- Asfalto: casi negro con granos claros (como grava en el alquitrán)
+// Estilo maqueta: pocas manchas grandes y suaves en 2–3 tonos casi planos,
+// poco ruido fino. Posteriza un valor 0..1 en `levels` tonos con bordes suaves.
+const softSteps = (v, levels) => {
+  const q = Math.max(0, Math.min(0.9999, v)) * levels;
+  const base = Math.floor(q);
+  const t = q - base;
+  const k = Math.max(0, Math.min(1, (t - 0.35) / 0.3));
+  return (base + k * k * (3 - 2 * k)) / levels;
+};
+
+// --- Asfalto: gris oscuro casi liso, con zonas gastadas y pocos granos
 const drawAsphalt = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(11);
-  const big = valueNoise(size, 6, rand);
-  const mid = valueNoise(size, 24, rand);
+  const big = valueNoise(size, 4, rand);
+  const wear = valueNoise(size, 9, rand);
   paintPixels(g, size, (x, y) => {
-    let v = 50 + big(x, y) * 18 + mid(x, y) * 10 + rand() * 14;
-    const r = rand();
-    if (r < 0.07) v = 160 + rand() * 95; // grano claro
-    else if (r < 0.12) v = 70 + rand() * 40;
-    else if (r < 0.2) v *= 0.55; // poro oscuro
+    let v = 62 + (softSteps(big(x, y), 3) - 0.5) * 10 + Math.max(0, wear(x, y) - 0.62) * 40 + (rand() - 0.5) * 4;
+    if (rand() < 0.012) v += 22; // grano claro, suave
     return [v, v, v * 1.03];
   });
   return canvas;
 };
 
-// --- Arena: beige con granos y suaves ondas de sombra
+// --- Arena: beige cálido con sombras amplias y ondas suaves
 const drawSand = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(23);
-  const shade = valueNoise(size, 5, rand);
+  const shade = valueNoise(size, 3, rand);
   const warp = valueNoise(size, 4, rand);
-  const grain = valueNoise(size, 64, rand);
   paintPixels(g, size, (x, y) => {
-    // 3 ondas por tesela, deformadas por el ruido: se repite sin costura
-    const wave = Math.sin(Math.PI * 2 * ((y + x * 0.35) / size) * 3 + warp(x, y) * 5);
-    let k = 1 + (shade(x, y) - 0.5) * 0.22 + wave * 0.07 + (grain(x, y) - 0.5) * 0.12 + (rand() - 0.5) * 0.16;
-    const r = rand();
-    if (r < 0.025) k *= 1.25; // grano brillante
-    else if (r < 0.05) k *= 0.7; // grano oscuro
-    return [clamp255(206 * k), clamp255(170 * k), clamp255(118 * k)];
+    const wave = Math.sin(Math.PI * 2 * ((y + x * 0.35) / size) * 3 + warp(x, y) * 4);
+    let k = 0.94 + softSteps(shade(x, y), 3) * 0.12 + Math.max(0, wave) * 0.04 + (rand() - 0.5) * 0.03;
+    if (rand() < 0.004) k *= 0.9; // algún grano
+    return [clamp255(212 * k), clamp255(178 * k), clamp255(128 * k)];
   });
   return canvas;
 };
 
-// --- Adoquines: losas rectangulares de varios tamaños y tonos de gris
+// --- Adoquines: losas grandes de tono uniforme con juntas finas
 const drawPavers = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(37);
-  const cells = 16;
+  const cells = 8;
   const cell = size / cells;
   const taken = new Uint8Array(cells * cells);
   const free = (i, j, w, h) => {
@@ -119,100 +122,169 @@ const drawPavers = (size) => {
     [2, 1],
     [1, 2],
     [1, 1],
-    [3, 2],
-    [2, 3],
   ];
-  g.fillStyle = "#3a3a3c";
+  g.fillStyle = "#6a6a6e";
   g.fillRect(0, 0, size, size);
   for (let j = 0; j < cells; j++) {
     for (let i = 0; i < cells; i++) {
       if (taken[j * cells + i]) continue;
       const options = shapes.filter(([w, h]) => free(i, j, w, h));
-      const [w, h] = rand() < 0.75 ? options[Math.floor(rand() * Math.min(options.length, 4))] : options[0];
+      const [w, h] = options[Math.floor(rand() * options.length)];
       for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) taken[(j + b) * cells + i + a] = 1;
-      const v = 120 + rand() * 50;
-      const x = i * cell + 1.5;
-      const y = j * cell + 1.5;
-      const pw = w * cell - 3;
-      const ph = h * cell - 3;
-      g.fillStyle = `rgb(${v}, ${v}, ${v + 2})`;
+      const v = 142 + rand() * 18;
+      const x = i * cell + 1;
+      const y = j * cell + 1;
+      const pw = w * cell - 2;
+      const ph = h * cell - 2;
+      // Degradado suave en cada losa (luz arriba a la izquierda)
+      const grad = g.createLinearGradient(x, y, x + pw, y + ph);
+      grad.addColorStop(0, `rgb(${v + 8}, ${v + 8}, ${v + 10})`);
+      grad.addColorStop(1, `rgb(${v - 8}, ${v - 8}, ${v - 6})`);
+      g.fillStyle = grad;
       g.fillRect(x, y, pw, ph);
-      // Bisel: luz arriba a la izquierda, sombra abajo a la derecha
-      g.fillStyle = "rgba(255, 255, 255, 0.12)";
-      g.fillRect(x, y, pw, 1.5);
-      g.fillRect(x, y, 1.5, ph);
-      g.fillStyle = "rgba(0, 0, 0, 0.18)";
-      g.fillRect(x, y + ph - 1.5, pw, 1.5);
-      g.fillRect(x + pw - 1.5, y, 1.5, ph);
     }
   }
-  // Manchas de cemento (moteado)
-  const blotch = valueNoise(size, 20, rand);
-  const fine = valueNoise(size, 80, rand);
+  const blotch = valueNoise(size, 5, rand);
   paintPixels(g, size, (x, y, r, gr, b) => {
-    const k = 0.86 + blotch(x, y) * 0.22 + (fine(x, y) - 0.5) * 0.1 + (rand() - 0.5) * 0.06;
+    const k = 0.96 + softSteps(blotch(x, y), 3) * 0.08;
     return [clamp255(r * k), clamp255(gr * k), clamp255(b * k)];
   });
   return canvas;
 };
 
-// --- Césped: base verde con muchas briznas cortas en varios tonos
+// --- Césped: manchas grandes en 3 verdes y matas sueltas más claras
 const drawGrass = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(53);
-  const patch = valueNoise(size, 6, rand);
+  const patch = valueNoise(size, 4, rand);
+  const detail = valueNoise(size, 12, rand);
   paintPixels(g, size, (x, y) => {
-    const k = 0.75 + patch(x, y) * 0.35 + (rand() - 0.5) * 0.2;
-    return [clamp255(38 * k), clamp255(92 * k), clamp255(24 * k)];
+    const k = 0.8 + softSteps(patch(x, y) * 0.8 + detail(x, y) * 0.2, 3) * 0.32 + (rand() - 0.5) * 0.03;
+    return [clamp255(60 * k), clamp255(122 * k), clamp255(38 * k)];
   });
-  const greens = ["#2f7a1e", "#3f9426", "#56a82e", "#6dbb38", "#8ccf45", "#245e17", "#a6dc58"];
+  // Matas: grupos de briznas cortas y gruesas
+  const greens = ["#78b545", "#8cc653", "#a3d461", "#5f9a36"];
   g.lineCap = "round";
-  for (let n = 0; n < size * size * 0.06; n++) {
+  for (let n = 0; n < size * size * 0.0009; n++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const color = greens[Math.floor(rand() * greens.length)];
+    const blades = 3 + Math.floor(rand() * 4);
+    for (let b = 0; b < blades; b++) {
+      const a = -Math.PI / 2 + (rand() - 0.5) * 1.4;
+      const len = 4 + rand() * 5;
+      const x = cx + (rand() - 0.5) * 5;
+      const y = cy + (rand() - 0.5) * 3;
+      g.strokeStyle = color;
+      g.lineWidth = 1.6 + rand() * 1.2;
+      g.globalAlpha = 0.55 + rand() * 0.3;
+      wrapped(size, x, y, 12, (ox, oy) => {
+        g.beginPath();
+        g.moveTo(x + ox, y + oy);
+        g.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        g.stroke();
+      });
+    }
+  }
+  g.globalAlpha = 1;
+  return canvas;
+};
+
+// --- Prado de maqueta (isla de los dinosaurios): manchas amplias de 3 verdes
+// pastel casi planos, briznas muy suaves y alguna florecita. Sin puntos oscuros.
+const drawMeadow = (size) => {
+  const [canvas, g] = makeCanvas(size);
+  const rand = mulberry32(61);
+  const broad = valueNoise(size, 3, rand);
+  const mid = valueNoise(size, 6, rand);
+  const tones = [
+    [126, 174, 94], // verde fresco
+    [141, 188, 101], // verde medio
+    [158, 200, 110], // verde claro amarillento
+  ];
+  const mix = (a, b, t) => a + (b - a) * t;
+  paintPixels(g, size, (x, y) => {
+    const t = softSteps(broad(x, y) * 0.65 + mid(x, y) * 0.35, 3) * 2; // 0..2
+    const i = Math.min(1, Math.floor(t));
+    const f = t - i;
+    const n = 1 + (rand() - 0.5) * 0.025;
+    return [0, 1, 2].map((c) => clamp255(mix(tones[i][c], tones[i + 1][c], f) * n));
+  });
+  // Matas de trébol: manchas suaves un poco más frescas
+  for (let n = 0; n < 26; n++) {
     const x = rand() * size;
     const y = rand() * size;
-    const a = rand() * Math.PI * 2;
-    const len = 3 + rand() * 7;
-    const dx = Math.cos(a) * len;
-    const dy = Math.sin(a) * len;
-    const bend = (rand() - 0.5) * 4;
-    g.strokeStyle = greens[Math.floor(rand() * greens.length)];
-    g.lineWidth = 0.8 + rand() * 0.9;
-    g.globalAlpha = 0.7 + rand() * 0.3;
-    wrapped(size, x, y, 12, (ox, oy) => {
+    const r = 14 + rand() * 26;
+    wrapped(size, x, y, r, (ox, oy) => {
+      const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      grad.addColorStop(0, "rgba(96, 152, 80, 0.16)");
+      grad.addColorStop(1, "rgba(96, 152, 80, 0)");
+      g.fillStyle = grad;
       g.beginPath();
-      g.moveTo(x + ox, y + oy);
-      g.quadraticCurveTo(x + ox + dx / 2 + bend, y + oy + dy / 2 - bend, x + ox + dx, y + oy + dy);
-      g.stroke();
+      g.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+  // Briznas cortas y claras, apenas visibles
+  g.lineCap = "round";
+  for (let n = 0; n < size * size * 0.0005; n++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    g.strokeStyle = rand() < 0.5 ? "#c4e48a" : "#a9d47a";
+    g.globalAlpha = 0.22 + rand() * 0.18;
+    g.lineWidth = 1.4;
+    for (let b = 0; b < 3; b++) {
+      const a = -Math.PI / 2 + (rand() - 0.5) * 1.2;
+      const len = 3 + rand() * 3;
+      const x = cx + (rand() - 0.5) * 4;
+      wrapped(size, x, cy, 8, (ox, oy) => {
+        g.beginPath();
+        g.moveTo(x + ox, cy + oy);
+        g.lineTo(x + ox + Math.cos(a) * len, cy + oy + Math.sin(a) * len);
+        g.stroke();
+      });
+    }
+  }
+  // Florecitas pastel
+  const petals = ["#fff6d8", "#ffe28a", "#ffc7d9", "#e6d8ff"];
+  for (let n = 0; n < 34; n++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    g.fillStyle = petals[Math.floor(rand() * petals.length)];
+    g.globalAlpha = 0.75;
+    const r = 1.2 + rand() * 0.8;
+    wrapped(size, x, y, 3, (ox, oy) => {
+      g.beginPath();
+      g.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+      g.fill();
     });
   }
   g.globalAlpha = 1;
   return canvas;
 };
 
-// --- Corteza: fibras verticales con grietas oscuras
+// --- Corteza: bandas verticales suaves y unas pocas grietas
 const drawBark = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(71);
-  const col = valueNoise(size, 24, rand);
-  const knots = valueNoise(size, 5, rand);
+  const col = valueNoise(size, 12, rand);
   paintPixels(g, size, (x, y) => {
-    // Ruido estirado en vertical: se muestrea con y comprimida
-    const fiber = col(x, y * 0.08) * 0.5 + col(x * 2, y * 0.15 + 50) * 0.35;
-    const k = 0.55 + fiber * 0.7 + (knots(x, y) - 0.5) * 0.2 + (rand() - 0.5) * 0.1;
-    return [clamp255(110 * k), clamp255(78 * k), clamp255(62 * k)];
+    const fiber = col(x, y * 0.06);
+    const k = 0.78 + softSteps(fiber, 3) * 0.32 + (rand() - 0.5) * 0.03;
+    return [clamp255(118 * k), clamp255(86 * k), clamp255(68 * k)];
   });
-  g.strokeStyle = "rgba(20, 10, 8, 0.75)";
-  for (let n = 0; n < 34; n++) {
+  g.strokeStyle = "rgba(40, 22, 16, 0.45)";
+  for (let n = 0; n < 14; n++) {
     const x = rand() * size;
     const y0 = rand() * size;
-    const len = 30 + rand() * 120;
-    g.lineWidth = 1 + rand() * 2.5;
+    const len = 40 + rand() * 100;
+    g.lineWidth = 1.5 + rand() * 1.5;
     wrapped(size, x, y0, 40, (ox, oy) => {
       g.beginPath();
       let px = x + ox;
       g.moveTo(px, y0 + oy);
-      for (let s = 8; s <= len; s += 8) {
-        px += (rand() - 0.5) * 3;
+      for (let s = 10; s <= len; s += 10) {
+        px += (rand() - 0.5) * 2;
         g.lineTo(px, y0 + oy + s);
       }
       g.stroke();
@@ -221,39 +293,34 @@ const drawBark = (size) => {
   return canvas;
 };
 
-// --- Follaje en escala de grises (el color lo pone cada instancia)
+// --- Follaje en escala de grises (el color lo pone cada instancia): manchas
+// redondas y suaves, como copas de maqueta
 const drawLeaves = (size) => {
   const [canvas, g] = makeCanvas(size);
   const rand = mulberry32(89);
-  g.fillStyle = "rgb(95, 95, 95)";
+  g.fillStyle = "rgb(150, 150, 150)";
   g.fillRect(0, 0, size, size);
-  for (let n = 0; n < 900; n++) {
+  for (let n = 0; n < 160; n++) {
     const x = rand() * size;
     const y = rand() * size;
-    const a = rand() * Math.PI * 2;
-    const l = 7 + rand() * 9;
-    const w = l * (0.35 + rand() * 0.15);
-    const v = 120 + rand() * 135;
-    wrapped(size, x, y, 18, (ox, oy) => {
-      g.save();
-      g.translate(x + ox, y + oy);
-      g.rotate(a);
-      g.fillStyle = `rgb(${v * 0.55}, ${v * 0.55}, ${v * 0.55})`;
+    const r = 10 + rand() * 18;
+    const v = 150 + rand() * 90;
+    wrapped(size, x, y, r + 2, (ox, oy) => {
+      // Sombra abajo a la derecha y luz arriba a la izquierda
+      const shadow = g.createRadialGradient(x + ox + 3, y + oy + 4, 0, x + ox + 3, y + oy + 4, r);
+      shadow.addColorStop(0, "rgba(70, 70, 70, 0.5)");
+      shadow.addColorStop(1, "rgba(70, 70, 70, 0)");
+      g.fillStyle = shadow;
       g.beginPath();
-      g.ellipse(1, 1.5, l, w, 0, 0, Math.PI * 2);
+      g.arc(x + ox + 3, y + oy + 4, r, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = `rgb(${v}, ${v}, ${v})`;
+      const lit = g.createRadialGradient(x + ox - r * 0.3, y + oy - r * 0.3, 0, x + ox, y + oy, r);
+      lit.addColorStop(0, `rgba(${v}, ${v}, ${v}, 0.95)`);
+      lit.addColorStop(1, `rgba(${v * 0.75}, ${v * 0.75}, ${v * 0.75}, 0)`);
+      g.fillStyle = lit;
       g.beginPath();
-      g.ellipse(0, 0, l, w, 0, 0, Math.PI * 2);
+      g.arc(x + ox, y + oy, r, 0, Math.PI * 2);
       g.fill();
-      // Nervio central
-      g.strokeStyle = `rgba(255, 255, 255, 0.35)`;
-      g.lineWidth = 0.8;
-      g.beginPath();
-      g.moveTo(-l * 0.8, 0);
-      g.lineTo(l * 0.8, 0);
-      g.stroke();
-      g.restore();
     });
   }
   return canvas;
@@ -264,6 +331,7 @@ const DRAW = {
   sand: [drawSand, 512],
   pavers: [drawPavers, 512],
   grass: [drawGrass, 512],
+  meadow: [drawMeadow, 512],
   bark: [drawBark, 256],
   leaves: [drawLeaves, 256],
 };
@@ -310,7 +378,8 @@ export const setWorldUV = (geometry, tile) => {
   return geometry;
 };
 
-// Arena del fondo del mar, teñida de azul por el agua (fondo marino y foso)
+// Arena del fondo del mar, teñida de azul por el agua (fondo marino y foso).
+// Cuanto más hondo, más oscura y azul: así se leen los cañones y las fosas.
 let seaFloorMaterial = null;
 export const getSeaFloorMaterial = () => {
   if (!seaFloorMaterial) {
@@ -325,6 +394,20 @@ export const getSeaFloorMaterial = () => {
       metalness: 0,
       side: DoubleSide,
     });
+    seaFloorMaterial.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vDepthY;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvDepthY = (modelMatrix * vec4(transformed, 1.0)).y;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vDepthY;")
+        .replace(
+          "#include <opaque_fragment>",
+          `#include <opaque_fragment>
+          float deep = 1.0 - smoothstep(-15.0, -2.0, vDepthY);
+          gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.22, 0.3, 0.5), deep);`
+        );
+    };
+    seaFloorMaterial.customProgramCacheKey = () => "seaFloorDepth";
   }
   return seaFloorMaterial;
 };

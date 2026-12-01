@@ -17,7 +17,9 @@ import { MAP_HALF } from "../config/cityLayout";
 import { MOAT_FLOOR, MOAT_INNER, MOAT_OUTER, SEABED_DEPTH, SKILLS_CENTER } from "../config/islandShape";
 import { sea } from "../config/seaLayout";
 import { useGameStore } from "../store/useGameStore";
+import { withGroundAO } from "./bakedShade";
 import { getSeaFloorMaterial, setWorldUV } from "./groundTextures";
+import { createSeaweedGeometry, withSideSway } from "./seaweed";
 
 const FLOOR_SIZE = MAP_HALF * 2 + 360;
 const sway = { uTime: { value: 0 } };
@@ -67,39 +69,25 @@ const createKelp = () => {
   return mergeGeometries(blades);
 };
 
-// Balanceo con la corriente: más fuerte cuanto más alto
-const withCurrent = (material, strength) => {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = sway.uTime;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        float phase = instanceMatrix[3].x * 0.4 + instanceMatrix[3].z * 0.3;
-        float bend = position.y * position.y;
-        transformed.x += sin(uTime * 1.1 + phase + position.y * 1.5) * ${strength.toFixed(3)} * bend;
-        transformed.z += cos(uTime * 0.9 + phase + position.y * 1.2) * ${(strength * 0.7).toFixed(3)} * bend;`
-      );
-  };
-  return material;
-};
-
 const ROCK_GEOMETRY = new DodecahedronGeometry(1, 0);
 const BRANCH_GEOMETRY = createBranchCoral();
 const DOME_GEOMETRY = createDomeCoral();
 const KELP_GEOMETRY = createKelp();
+const SEAWEED_GEOMETRY = createSeaweedGeometry();
 
-const ROCK_MATERIAL = new MeshStandardMaterial({
-  color: "#2c3a52",
-  roughness: 0.95,
-  metalness: 0.05,
-  emissive: "#0e1a2e",
-  flatShading: true,
-});
+const ROCK_MATERIAL = withGroundAO(
+  new MeshStandardMaterial({
+    color: "#2c3a52",
+    roughness: 0.95,
+    metalness: 0.05,
+    emissive: "#0e1a2e",
+    flatShading: true,
+  }),
+  { base: -0.8, height: 1.2, min: 0.5 }
+);
 // Corales neón: el color de cada instancia brilla con el bloom
 const CORAL_MATERIAL = new MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
-const KELP_MATERIAL = withCurrent(
+const KELP_MATERIAL = withSideSway(
   new MeshStandardMaterial({
     color: "#2fbf7a",
     emissive: "#1fcf8a",
@@ -108,7 +96,20 @@ const KELP_MATERIAL = withCurrent(
     side: DoubleSide,
     forceSinglePass: true,
   }),
-  0.09
+  { uTime: sway.uTime, amount: 0.28, speed: 1.1 }
+);
+// Matas cerca de la orilla: verde vivo con algo de brillo para la noche
+const SEAWEED_MATERIAL = withSideSway(
+  new MeshStandardMaterial({
+    color: "#5cf0a0",
+    emissive: "#1fc47c",
+    emissiveIntensity: 0.7,
+    roughness: 0.75,
+    vertexColors: true,
+    side: DoubleSide,
+    forceSinglePass: true,
+  }),
+  { uTime: sway.uTime, amount: 0.32, speed: 1.3 }
 );
 
 const dummy = new Object3D();
@@ -139,10 +140,16 @@ const placeCoral = (c, o) => {
   o.rotation.set(0, c.yaw, 0);
   o.scale.setScalar(c.size * (c.kind === "branch" ? 1.6 : 1));
 };
+// El kelp gira poco (0 o π) para que su balanceo siga el eje de la pantalla
 const placeKelp = (k, o) => {
   o.position.set(k.x, k.y, k.z);
-  o.rotation.set(0, k.yaw, 0);
+  o.rotation.set(0, k.yaw > Math.PI ? Math.PI : 0, 0);
   o.scale.set(1, k.height, 1);
+};
+const placeSeaweed = (s, o) => {
+  o.position.set(s.x, s.y - 0.05, s.z);
+  o.rotation.set(0, s.flip ? Math.PI : 0, 0);
+  o.scale.set(s.width, s.height, s.width);
 };
 
 // Fondo marino: arena azulada más allá de la playa, fondo del foso, rocas,
@@ -153,6 +160,7 @@ const SeaFloor = () => {
   const branches = useRef(null);
   const domes = useRef(null);
   const kelp = useRef(null);
+  const seaweed = useRef(null);
   const items = useMemo(() => {
     const keep = (list) => (lowQuality ? list.filter((_, i) => i % 2 === 0) : list);
     return {
@@ -160,6 +168,7 @@ const SeaFloor = () => {
       branches: keep(sea.corals.filter((c) => c.kind === "branch")),
       domes: keep(sea.corals.filter((c) => c.kind === "dome")),
       kelp: keep(sea.kelp),
+      seaweed: keep(sea.seaweed),
     };
   }, [lowQuality]);
   const floor = useMemo(() => {
@@ -176,6 +185,7 @@ const SeaFloor = () => {
   useInstances(branches, items.branches, placeCoral);
   useInstances(domes, items.domes, placeCoral);
   useInstances(kelp, items.kelp, placeKelp);
+  useInstances(seaweed, items.seaweed, placeSeaweed);
 
   useFrame((state) => {
     sway.uTime.value = state.clock.elapsedTime;
@@ -204,6 +214,12 @@ const SeaFloor = () => {
         key={`k${items.kelp.length}`}
         ref={kelp}
         args={[KELP_GEOMETRY, KELP_MATERIAL, items.kelp.length]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        key={`w${items.seaweed.length}`}
+        ref={seaweed}
+        args={[SEAWEED_GEOMETRY, SEAWEED_MATERIAL, items.seaweed.length]}
         frustumCulled={false}
       />
     </>

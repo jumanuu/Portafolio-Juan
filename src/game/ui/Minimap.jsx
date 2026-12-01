@@ -20,6 +20,7 @@ import {
   KRAKEN,
   SPUR,
   TRAIL,
+  TREXES,
   VOLCANO,
 } from "../config/dinoIsland";
 import { PIECES, PORTAL_POS, TIDE_RINGS } from "../config/quest";
@@ -51,7 +52,7 @@ const Minimap = () => {
   const { language } = useLanguage();
   const t = translations[language];
   const car = useRef(null);
-  const trex = useRef(null);
+  const trexes = useRef([]); // un círculo por T-Rex
   const area = useGameStore((s) => s.area);
   const allPieces = useGameStore((s) => s.pieces.length === PIECES.length);
   const charging = useGameStore((s) => s.portal === "charging");
@@ -68,12 +69,13 @@ const Minimap = () => {
         const angle = (Math.atan2(Math.cos(yaw), Math.sin(yaw)) * 180) / Math.PI;
         car.current.setAttribute("transform", `translate(${p.x.toFixed(2)} ${p.z.toFixed(2)}) rotate(${angle.toFixed(1)})`);
       }
-      const rex = gameRefs.dino.trex;
-      if (rex && trex.current) {
-        trex.current.setAttribute("cx", rex.x.toFixed(1));
-        trex.current.setAttribute("cy", rex.z.toFixed(1));
-        trex.current.classList.toggle("chasing", rex.chasing);
-      }
+      gameRefs.dino.trexes.forEach((rex, i) => {
+        const el = trexes.current[i];
+        if (!rex || !el) return;
+        el.setAttribute("cx", rex.x.toFixed(1));
+        el.setAttribute("cy", rex.z.toFixed(1));
+        el.classList.toggle("chasing", rex.chasing);
+      });
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
@@ -108,7 +110,18 @@ const Minimap = () => {
             <circle cx={VOLCANO.center[0]} cy={VOLCANO.center[1]} r={VOLCANO.crater} className="minimap-lava" />
             <circle cx={KRAKEN.center[0]} cy={KRAKEN.center[1]} r={KRAKEN.radius} className="minimap-kraken" />
             <circle cx={DINO_PORTAL[0]} cy={DINO_PORTAL[1]} r={6 * DINO_MARK} className="minimap-portal on" />
-            <circle ref={trex} cx={TRAIL[0][0]} cy={TRAIL[0][1]} r={5 * DINO_MARK} className="minimap-trex" />
+            {TREXES.map((d) => (
+              <circle
+                key={d.id}
+                ref={(el) => {
+                  trexes.current[d.id] = el;
+                }}
+                cx={TRAIL[d.startIdx][0]}
+                cy={TRAIL[d.startIdx][1]}
+                r={5 * DINO_MARK}
+                className="minimap-trex"
+              />
+            ))}
             {carMarker(DINO_MARK)}
           </g>
         </svg>
