@@ -16,6 +16,6 @@ section {
 }
 
 h3, h2 {
-  color: #b88cff;
+  color: var(--c-primary);
   margin-bottom: 15px;
 }

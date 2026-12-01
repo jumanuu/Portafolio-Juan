@@ -257,7 +257,7 @@
   font-size: 0.68rem;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #00f0ff;
+  color: #ff7ae6; /* igual que el rol (.intro-role) */
 }
 
 .intro-name {
@@ -367,7 +367,94 @@
   font-size: 0.62rem;
   letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: #cfc7ff;
+  color: color-mix(in srgb, var(--zone-color) 80%, transparent);
+}
+
+/* En cada sección, el texto que no es blanco toma el color de la sección */
+.zone-panel .zone-contact-text,
+.zone-panel .education-item p,
+.zone-panel .feedback-header-h2,
+.zone-panel .experience-role,
+.zone-panel .experience-period,
+.zone-panel .experience-points li::before,
+.zone-panel .socials a,
+.zone-panel .comment-rating,
+.zone-panel .footer-cta {
+  color: var(--zone-color);
+}
+
+.zone-panel .experience-period {
+  border-color: color-mix(in srgb, var(--zone-color) 45%, transparent);
+  background: color-mix(in srgb, var(--zone-color) 12%, transparent);
+}
+
+.zone-panel .socials a:hover {
+  color: #f1eaff;
+}
+
+.zone-panel .comments-subtitle,
+.zone-panel .footer-thanks {
+  color: color-mix(in srgb, var(--zone-color) 75%, transparent);
+}
+
+.zone-panel .comment-date,
+.zone-panel .loading-text,
+.zone-panel .no-comments-text {
+  color: color-mix(in srgb, var(--zone-color) 55%, transparent);
+}
+
+/* Educación (y etiquetas de Skills): barra lateral y bordes de etiquetas */
+.zone-panel .education-item {
+  border-left-color: var(--zone-color);
+}
+
+.zone-panel .skills-tags li {
+  border-color: color-mix(in srgb, var(--zone-color) 45%, transparent);
+  background: color-mix(in srgb, var(--zone-color) 8%, rgba(42, 35, 64, 0.6));
+}
+
+/* Formulario de opiniones: botón y bordes en el color de la sección */
+.zone-panel .feedback-section {
+  border-color: color-mix(in srgb, var(--zone-color) 35%, transparent);
+}
+
+.zone-panel .feedback-section:hover {
+  border-color: color-mix(in srgb, var(--zone-color) 70%, transparent);
+  box-shadow:
+    0 0 15px color-mix(in srgb, var(--zone-color) 35%, transparent),
+    inset 0 0 15px color-mix(in srgb, var(--zone-color) 8%, transparent);
+}
+
+.zone-panel .rating-label {
+  color: color-mix(in srgb, var(--zone-color) 80%, transparent);
+}
+
+.zone-panel .comment-input {
+  border-color: color-mix(in srgb, var(--zone-color) 35%, transparent);
+}
+
+.zone-panel .comment-input:focus {
+  border-color: var(--zone-color);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--zone-color) 15%, transparent),
+    0 0 20px color-mix(in srgb, var(--zone-color) 20%, transparent);
+}
+
+.zone-panel .submit-btn {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--zone-color) 65%, #0a3d20), var(--zone-color));
+  color: #06140c;
+  border: 1px solid var(--zone-color);
+}
+
+.zone-panel .submit-btn:hover:not(:disabled) {
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--zone-color) 40%, transparent);
+}
+
+.zone-panel .footer-cta .highlight {
+  color: var(--zone-color);
+  background: linear-gradient(135deg, var(--zone-color), color-mix(in srgb, var(--zone-color) 60%, #8e4bd0));
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 .zone-panel-title {

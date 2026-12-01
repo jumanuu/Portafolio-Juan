@@ -11,6 +11,60 @@
   --color-text-light: #f1eaff;
 }
 
+/* Paleta de los componentes del CV. Morada por defecto (paneles del modo
+   juego); el modo clásico pone la clase `classic` en <html> y la pasa a azul. */
+:root {
+  --c-primary: #b88cff;
+  --c-primary-rgb: 184, 140, 255;
+  --c-primary-dark: #8e4bd0;
+  --c-primary-dark-rgb: 142, 75, 208;
+  --c-primary-light: #c78fff;
+  --c-primary-light-rgb: 199, 143, 255;
+  --c-primary-pale: #d4a8ff;
+  --c-pale-rgb: 214, 189, 255;
+  --c-date: #d9c8ff;
+  --c-text: #e6dfff;
+  --c-text-muted: #cfc7ff;
+  --c-text-light: #f1eaff;
+  --c-deep: #311a5c;
+  --c-header: #312346;
+  --c-bg-top: #1b1325;
+  --c-bg-bottom: #0b0710;
+  --c-bg-dark: #1a1625;
+  --c-bg-dark-rgb: 26, 22, 37;
+  --c-bg-darker: #130f1a;
+  --c-bg-card: #2a2340;
+  --c-bg-card-rgb: 42, 35, 64;
+  --c-shade-rgb: 20, 10, 35;
+  --c-ink: #0d0b14;
+}
+
+:root.classic {
+  --c-primary: #6ea8ff;
+  --c-primary-rgb: 110, 168, 255;
+  --c-primary-dark: #2f6fd6;
+  --c-primary-dark-rgb: 47, 111, 214;
+  --c-primary-light: #7cc0ff;
+  --c-primary-light-rgb: 124, 192, 255;
+  --c-primary-pale: #a8d4ff;
+  --c-pale-rgb: 189, 214, 255;
+  --c-date: #c8dcff;
+  --c-text: #dfe8ff;
+  --c-text-muted: #c7d6ff;
+  --c-text-light: #eaf2ff;
+  --c-deep: #1a2f5c;
+  --c-header: #233146;
+  --c-bg-top: #131b25;
+  --c-bg-bottom: #070b10;
+  --c-bg-dark: #161c25;
+  --c-bg-dark-rgb: 22, 28, 37;
+  --c-bg-darker: #0f131a;
+  --c-bg-card: #232d40;
+  --c-bg-card-rgb: 35, 45, 64;
+  --c-shade-rgb: 10, 18, 35;
+  --c-ink: #0b0e14;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -19,8 +73,8 @@
 
 body {
   font-family: system-ui, Monospace;
-  background: radial-gradient(circle at top, #1b1325, #0b0710);
-  color: #e6dfff;
+  background: radial-gradient(circle at top, var(--c-bg-top), var(--c-bg-bottom));
+  color: var(--c-text);
 }
 
 .app {

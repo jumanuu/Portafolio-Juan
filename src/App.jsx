@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import Home from "./pages/Home";
-import Particles from "./components/Particles";
+import NeuralBackground from "./components/NeuralBackground";
 import LoadingScreen from "./game/ui/LoadingScreen";
 import { useLanguage } from "./context/LanguageContext";
 import { translations } from "./data/translations";
@@ -39,6 +39,11 @@ function App() {
   const { language } = useLanguage();
   const t = translations[language].game;
 
+  // Paleta azul solo en el modo clásico (variables en globals.css)
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("classic", mode === "classic" && !IS_SHOWROOM);
+  }, [mode]);
+
   useEffect(() => {
     const onHashChange = () => setMode(readMode());
     window.addEventListener("hashchange", onHashChange);
@@ -71,7 +76,7 @@ function App() {
 
   return (
     <>
-      <Particles />
+      <NeuralBackground />
       <Home />
       {HAS_WEBGL && (
         <button onClick={() => changeMode("game")} className="mode-switch-btn">

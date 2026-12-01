@@ -1,6 +1,6 @@
 .header-band {
   width: 100%;
-  background: radial-gradient(circle at top, #312346 0%, #130f1a 80%);
+  background: radial-gradient(circle at top, var(--c-header) 0%, var(--c-bg-darker) 80%);
   padding: 24px 0 40px;
   position: fixed;
   z-index: 100;
@@ -24,7 +24,7 @@
 .language-toggle {
   background: transparent;
   border: none;
-  color: #b88cff;
+  color: var(--c-primary);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
@@ -48,14 +48,14 @@
 .header-role {
   font-size: 12px;
   letter-spacing: 1px;
-  color: #b88cff;
+  color: var(--c-primary);
   opacity: 0.8;
 }
 
 .header-name {
   font-size: 28px;
   font-weight: 600;
-  color: #f1eaff;
+  color: var(--c-text-light);
 }
 
 .header-band::after {
@@ -65,7 +65,7 @@
   left: 0;
   width: 100%;
   height: 5px;
-  background: linear-gradient(90deg, #8e4bd0, #311a5c, #311a5c, #c78fff, #8e4bd0);
+  background: linear-gradient(90deg, var(--c-primary-dark), var(--c-deep), var(--c-deep), var(--c-primary-light), var(--c-primary-dark));
   background-size: 300% 100%;
   animation: gradientLoop 30s linear infinite;
 }
@@ -79,8 +79,8 @@
   position: relative;
   padding: 10px 22px;
   border-radius: 24px;
-  border: 1px solid #b88cff;
-  color: #b88cff;
+  border: 1px solid var(--c-primary);
+  color: var(--c-primary);
   text-decoration: none;
   font-weight: 500;
   background: transparent;
@@ -89,9 +89,9 @@
 }
 
 .cv-button:hover {
-  background: #b88cff;
-  color: #0d0b14;
-  box-shadow: 0 0 18px rgba(184, 140, 255, 0.6);
+  background: var(--c-primary);
+  color: var(--c-ink);
+  box-shadow: 0 0 18px rgba(var(--c-primary-rgb), 0.6);
 }
 
 @media (max-width: 768px) {

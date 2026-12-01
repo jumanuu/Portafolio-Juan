@@ -11,20 +11,20 @@
   gap: 8px;
   padding: 12px 20px;
   border-radius: 999px;
-  border: 1px solid #b88cff;
-  background: rgba(26, 22, 37, 0.92);
-  color: #f1eaff;
+  border: 1px solid var(--c-primary);
+  background: rgba(var(--c-bg-dark-rgb), 0.92);
+  color: var(--c-text-light);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 0 20px rgba(184, 140, 255, 0.45);
+  box-shadow: 0 0 20px rgba(var(--c-primary-rgb), 0.45);
   backdrop-filter: blur(8px);
   transition: transform 0.2s ease, background 0.2s ease;
 }
 
 .mode-switch-btn:hover {
   transform: scale(1.05);
-  background: #2a2340;
+  background: var(--c-bg-card);
 }
 
 @media (max-width: 768px) {

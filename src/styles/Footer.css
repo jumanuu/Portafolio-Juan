@@ -18,7 +18,7 @@ footer::before {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, transparent 0%, rgba(142, 75, 208, 0.1) 30%, rgba(199, 143, 255, 0.2) 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(var(--c-primary-dark-rgb), 0.1) 30%, rgba(var(--c-primary-light-rgb), 0.2) 100%);
   z-index: -1;
   animation: breatheFooter 6s ease-in-out infinite;
 }
@@ -31,7 +31,7 @@ footer::after {
   transform: translateX(-50%);
   width: 60%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(199, 143, 255, 0.6), transparent);
+  background: linear-gradient(90deg, transparent, rgba(var(--c-primary-light-rgb), 0.6), transparent);
 }
 
 @keyframes breatheFooter {
@@ -60,14 +60,14 @@ footer::after {
 }
 
 .comments-subtitle {
-  color: rgba(199, 143, 255, 0.7);
+  color: rgba(var(--c-primary-light-rgb), 0.7);
   margin-bottom: 30px;
   font-size: 0.9rem;
 }
 
 .loading-text,
 .no-comments-text {
-  color: rgba(199, 143, 255, 0.5);
+  color: rgba(var(--c-primary-light-rgb), 0.5);
   font-style: italic;
 }
 
@@ -78,8 +78,8 @@ footer::after {
 }
 
 .comment-card {
-  background: rgba(20, 10, 35, 0.6);
-  border: 1px solid rgba(199, 143, 255, 0.2);
+  background: rgba(var(--c-shade-rgb), 0.6);
+  border: 1px solid rgba(var(--c-primary-light-rgb), 0.2);
   border-radius: 16px;
   padding: 20px;
   transition: all 0.3s ease;
@@ -88,12 +88,12 @@ footer::after {
 
 .comment-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(199, 143, 255, 0.5);
-  box-shadow: 0 8px 30px rgba(142, 75, 208, 0.3);
+  border-color: rgba(var(--c-primary-light-rgb), 0.5);
+  box-shadow: 0 8px 30px rgba(var(--c-primary-dark-rgb), 0.3);
 }
 
 .comment-rating {
-  color: #c78fff;
+  color: var(--c-primary-light);
   font-size: 1.2rem;
   margin-bottom: 12px;
 }
@@ -106,7 +106,7 @@ footer::after {
 }
 
 .comment-date {
-  color: rgba(199, 143, 255, 0.5);
+  color: rgba(var(--c-primary-light-rgb), 0.5);
   font-size: 0.75rem;
 }
 
@@ -120,7 +120,7 @@ footer::after {
 .footer-thanks {
   font-size: 0.75rem;
   letter-spacing: 4px;
-  color: rgba(199, 143, 255, 0.8);
+  color: rgba(var(--c-primary-light-rgb), 0.8);
   margin-bottom: 16px;
   text-transform: uppercase;
 }
@@ -133,7 +133,7 @@ footer::after {
 }
 
 .footer-message strong {
-  color: #c78fff;
+  color: var(--c-primary-light);
   font-weight: 600;
 }
 
@@ -145,8 +145,8 @@ footer::after {
 
 .footer-cta .highlight {
   display: block;
-  color: #c78fff;
-  background: linear-gradient(135deg, #c78fff, #8e4bd0);
+  color: var(--c-primary-light);
+  background: linear-gradient(135deg, var(--c-primary-light), var(--c-primary-dark));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
