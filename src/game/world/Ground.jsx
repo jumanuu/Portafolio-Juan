@@ -314,15 +314,19 @@ const useRoads = () =>
         nearMoat(pts[(i + 1) % pts.length], BRIDGE_COLLIDER_REACH);
       bridgeDeck.push(...ribbon(road, -ROAD_OUTER, ROAD_OUTER, 0, overMoatTight));
       bridgeSides.push(...ribbon(road, -ROAD_OUTER, ROAD_OUTER, -0.5, overMoat));
+      // Barandas del puente: nunca sobre otra carretera (donde dos puentes se
+      // cruzan sobre el foso, cada baranda se corta al llegar a la otra calzada)
       [1, -1].forEach((side) => {
         const off = side * ROAD_OUTER;
-        rails.push(...offsetLine(road, off, 0.75, overMoat));
-        rails.push(...offsetLine(road, off, 0.35, overMoat));
+        const railHere = (i) => overMoat(i) && clearOf(off, ROAD_OUTER + 0.2)(i);
+        rails.push(...offsetLine(road, off, 0.75, railHere));
+        rails.push(...offsetLine(road, off, 0.35, railHere));
         pts.forEach((p, i) => {
           if (i % 3 !== 0 || !overMoat(i)) return;
           const f = road.frames[i];
           const x = p[0] + f.nx * off;
           const z = p[1] + f.nz * off;
+          if (insideOtherRoad(x, z, r, ROAD_OUTER + 0.2)) return;
           rails.push(x, -0.5, z, x, 0.75, z);
         });
       });

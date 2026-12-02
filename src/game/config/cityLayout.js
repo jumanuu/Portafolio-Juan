@@ -251,7 +251,9 @@ const generateCity = (seed) => {
     const oz = (cz - road.z) / (road.dist || 1);
     const sx = road.x - ox * (ROAD_HALF_WIDTH + 1.8);
     const sz = road.z - oz * (ROAD_HALF_WIDTH + 1.8);
-    if (propSpot(sx, sz, 1.8)) addProp("busStop", sx, sz, Math.atan2(ox, oz));
+    // Solo en la acera: si al otro lado pasa otra carretera, no hay parada
+    const onOtherRoad = nearestOnRoads(sx, sz).dist < ROAD_HALF_WIDTH + 1.2;
+    if (!onOtherRoad && propSpot(sx, sz, 1.8)) addProp("busStop", sx, sz, Math.atan2(ox, oz));
 
     for (let k = 0; k < 6; k++) {
       const angle = (k / 6) * Math.PI * 2 + 0.5;

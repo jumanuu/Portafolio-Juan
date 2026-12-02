@@ -98,6 +98,12 @@ Estoy construyendo mi camino como Desarrollador Full Stack y AI Engineer.`,
     language: {
       switch: "ES",
     },
+    socials: {
+      github: "GitHub",
+      linkedin: "LinkedIn",
+      email: "Enviar un correo",
+      emailCopied: "¡Correo copiado!",
+    },
     game: {
       loading: "Cargando la isla...",
       loadingTitle: "Isla Xenópolis",
@@ -278,6 +284,12 @@ I am building my path as a Full Stack Developer and AI Engineer.`,
     },
     language: {
       switch: "EN",
+    },
+    socials: {
+      github: "GitHub",
+      linkedin: "LinkedIn",
+      email: "Send an email",
+      emailCopied: "Email copied!",
     },
     game: {
       loading: "Loading the island...",

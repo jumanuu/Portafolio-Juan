@@ -6,6 +6,8 @@
 }
 
 .socials a {
+  position: relative;
+  display: inline-flex;
   color: var(--c-primary);
   font-size: 24px;
   transition: transform 0.2s ease, color 0.2s ease;
@@ -14,4 +16,28 @@
 .socials a:hover {
   transform: scale(1.2);
   color: var(--c-text-light);
+}
+
+/* Aviso «¡Correo copiado!» encima del icono del correo */
+.socials-copied {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: var(--c-bg-darker);
+  color: var(--c-text-light);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: socialsCopied 0.25s ease-out;
+}
+
+@keyframes socialsCopied {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
 }
