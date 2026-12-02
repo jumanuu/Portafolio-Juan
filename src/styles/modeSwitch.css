@@ -1,37 +1,77 @@
-/* Botón flotante del modo clásico para volver al juego.
+/* Botón del modo clásico para entrar al juego: una franja alta en el lado
+   derecho, debajo del header (130 px), con el texto en vertical. Al aparecer,
+   la luz de detrás palpita despacio durante 3 s (2 pulsos de 1,5 s). Las
+  letras van derechas, una debajo de otra.
    CSS propio (no utilidades de Tailwind): el reset `* { padding: 0 }` de
    globals.css no está en una capa y anula las utilidades de padding. */
 .mode-switch-btn {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  top: 160px;
+  bottom: 32px;
+  right: 28px;
   z-index: 50;
-  display: inline-flex;
+  width: 72px;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
+  justify-content: center;
   border-radius: 999px;
   border: 1px solid var(--c-primary);
   background: rgba(var(--c-bg-dark-rgb), 0.92);
   color: var(--c-text-light);
-  font-size: 0.9rem;
+  writing-mode: vertical-rl;
+  text-orientation: upright; /* letras derechas, una debajo de otra */
+  font-size: 1rem;
   font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 0 20px rgba(var(--c-primary-rgb), 0.45);
+  box-shadow: 0 0 22px rgba(var(--c-primary-rgb), 0.4);
   backdrop-filter: blur(8px);
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+  animation: modeSwitchGlow 1.5s ease-in-out 2;
 }
 
 .mode-switch-btn:hover {
-  transform: scale(1.05);
+  transform: translateX(-4px);
   background: var(--c-bg-card);
+  color: #fff;
+  box-shadow: 0 0 36px rgba(var(--c-primary-rgb), 0.65);
 }
 
-@media (max-width: 768px) {
+@keyframes modeSwitchGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 22px rgba(var(--c-primary-rgb), 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 70px 14px rgba(var(--c-primary-rgb), 0.75),
+      0 0 24px rgba(var(--c-primary-light-rgb), 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .mode-switch-btn {
+    animation: none;
+  }
+}
+
+/* Sin sitio a la derecha del contenido (700 px): botón compacto abajo */
+@media (max-width: 960px) {
+  .mode-switch-btn {
+    top: auto;
     right: 14px;
     bottom: 14px;
-    padding: 10px 16px;
+    width: auto;
+    padding: 12px 22px;
+    writing-mode: horizontal-tb;
+    text-orientation: mixed;
     font-size: 0.82rem;
+    letter-spacing: 0.12em;
+  }
+
+  .mode-switch-btn:hover {
+    transform: translateY(-2px);
   }
 }

@@ -102,7 +102,7 @@ src/
 │   ├── showroom/    # Sala de muestras de edificios (?showroom)
 │   ├── car/ camera/ world/ effects/   # Escena 3D
 │   └── ui/          # HUD, panel de zona, minimapa, joystick, intro
-├── App.jsx          # Elige modo juego o clásico (#classic, localStorage, sin WebGL → clásico)
+├── App.jsx          # Elige modo clásico (por defecto) o juego (#game en la URL; sin WebGL → clásico)
 └── main.jsx         # ReactDOM render
 public/
 ├── Juan Manuel Calderon.pdf   # CV descargable (Header, HUD y panel de zona)
@@ -169,7 +169,7 @@ El proyecto usa **Tailwind CSS v4** con el plugin Vite:
 - Edificios con forma: `buildings/archetypes.js` describe cada forma como piezas físicas (rol, collider, material); `BreakableBuilding` las fusiona para el edificio intacto y las suelta al romperse
 - Formas de la ciudad: `ARCHETYPES` en `config/cityLayout.js` (lista por distrito, aparte para torres; `SECTION_DISTRICT` asigna un distrito a cada sección) y `BREAK_OVERRIDES` para cambiar la ruptura de una forma. `world/Building.jsx` solo tiene la lógica de choque con el coche. En calidad baja todos los edificios usan la desintegración (sin física)
 - Materiales transparentes con `side: DoubleSide`: añadir siempre `forceSinglePass`. Sin eso three.js dibuja dos pasadas y recalcula el programa del shader en cada draw (hundía el FPS con muchos escombros)
-- Modo clásico: `#classic` en la URL. Sin WebGL se usa siempre el clásico
+- Modo clásico por defecto; el juego se abre con `#game` en la URL (el botón alto de la derecha, `modeSwitch.css`, lo pone). Sin WebGL se usa siempre el clásico
 - Las utilidades de padding/margin de Tailwind no aplican: el reset `*` de `globals.css` no está en una capa y las anula. Usar CSS propio para eso
 
 ## Deployment

@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
-import { Gamepad2 } from "lucide-react";
 import Home from "./pages/Home";
 import NeuralBackground from "./components/NeuralBackground";
 import LoadingScreen from "./game/ui/LoadingScreen";
@@ -13,7 +12,6 @@ const Game = lazy(() => import("./game/Game"));
 const Showroom = lazy(() => import("./game/showroom/Showroom"));
 const IS_SHOWROOM = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("showroom");
 
-const MODE_KEY = "portfolio-mode";
 
 const detectWebGL = () => {
   try {
@@ -26,13 +24,8 @@ const detectWebGL = () => {
 
 const HAS_WEBGL = typeof window !== "undefined" && detectWebGL();
 
-const readMode = () => {
-  if (!HAS_WEBGL) return "classic";
-  const { hash } = window.location;
-  if (hash === "#classic") return "classic";
-  if (hash === "#game") return "game";
-  return localStorage.getItem(MODE_KEY) === "classic" ? "classic" : "game";
-};
+// Por defecto se abre el modo clásico; el juego solo con #game en la URL
+const readMode = () => (HAS_WEBGL && window.location.hash === "#game" ? "game" : "classic");
 
 function App() {
   const [mode, setMode] = useState(readMode);
@@ -51,8 +44,7 @@ function App() {
   }, []);
 
   const changeMode = (next) => {
-    localStorage.setItem(MODE_KEY, next);
-    const url = window.location.pathname + window.location.search + (next === "classic" ? "#classic" : "");
+    const url = window.location.pathname + window.location.search + (next === "game" ? "#game" : "");
     window.history.replaceState(null, "", url);
     setMode(next);
     window.scrollTo(0, 0);
@@ -80,7 +72,6 @@ function App() {
       <Home />
       {HAS_WEBGL && (
         <button onClick={() => changeMode("game")} className="mode-switch-btn">
-          <Gamepad2 size={18} />
           {t.playMode}
         </button>
       )}
