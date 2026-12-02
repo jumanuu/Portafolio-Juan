@@ -233,6 +233,7 @@ export const onBridge = (x, z) => inMoat(x, z) && distToRoad(x, z) < ROAD_HALF_W
 // desde el muelle. Coordenadas de mundo.
 export const PIER_ANGLE = 0.72; // ángulo polar (pantalla) donde nace el muelle
 export const PIER_LENGTH = 28;
+export const PIER_WIDTH = 5.6; // ancho del muelle (cubierta y collider en world/Water.jsx)
 export const MICRO_BEACH = 5; // ancho de la orilla de la micro isla
 export const PLATEAU_R = 6; // radio de la meseta
 export const PLATEAU_H = 2.4; // altura de la meseta

@@ -138,8 +138,7 @@ export const PROP_DEFS = {
     shake: 0.25,
     collider: { half: [0.15, 2.1, 0.15], y: 2.1 },
     sensor: { half: [0.55, 1, 0.55], y: 1 },
-    glow: true,
-    crash: true, // a alta velocidad el coche sale despedido hacia atrás (crashAt)
+    glow: true, // las farolas solo se tumban: no lanzan el coche (sin `crash`)
   },
   bench: {
     minSpeed: 1.5,

@@ -15,7 +15,6 @@ const format = (text, params) => text.replace(/\{(\w+)\}/g, (_, key) => params[k
 const hintKey = (area, portal, count, retry) => {
   if (area === "dino") return "dino";
   if (portal === "on") return "on";
-  if (portal === "charged") return "charged";
   if (portal === "charging") return "charging";
   if (portal === "installed") return retry ? "retry" : null;
   return count === PIECES.length ? "portal" : "find";

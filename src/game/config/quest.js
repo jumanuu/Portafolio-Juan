@@ -57,7 +57,6 @@ export const ARCH_CENTER_Y = ARCH_INNER - 0.35;
 // Plaza de activación: delante del arco, hacia la escalera
 export const ACTIVATION_OFFSET = 3; // distancia al arco (local +z)
 export const ACTIVATION_RADIUS = 2.4;
-export const IGNITE_SPEED = 22; // hace falta turbo (la velocidad normal máxima es 20)
 export const CHARGE_TIME = 45; // segundos para cruzar los anillos
 export const INSTALL_TIME = 1.6; // segundos que tardan las piezas en volar al arco
 export const PORTAL_COOLDOWN = 1.5; // tras encenderse, antes de poder cruzarlo

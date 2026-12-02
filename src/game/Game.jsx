@@ -1,12 +1,15 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { KeyboardControls, PerformanceMonitor, Stats } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
+import { AnimatePresence } from "framer-motion";
 import IsometricCamera from "./camera/IsometricCamera";
+import SceneReady from "./SceneReady";
 import Car from "./car/Car";
 import Effects from "./effects/Effects";
 import Hud from "./ui/Hud";
 import IntroOverlay from "./ui/IntroOverlay";
+import LoadingScreen from "./ui/LoadingScreen";
 import Minimap from "./ui/Minimap";
 import TouchControls from "./ui/TouchControls";
 import QuestHud from "./ui/QuestHud";
@@ -42,6 +45,10 @@ const Game = ({ onClassic }) => {
   const setDynamicShadows = useGameStore((s) => s.setDynamicShadows);
   const sky = useGameStore((s) => (s.area === "dino" ? DINO_SKY : "#0b0710"));
   const debug = useMemo(() => new URLSearchParams(window.location.search).has("debug"), []);
+  // La pantalla «Isla Xenópolis» tapa el montaje (física, shaders, texturas)
+  // hasta que la escena se mueve con fluidez (SceneReady)
+  const [ready, setReady] = useState(false);
+  const onSceneReady = useCallback(() => setReady(true), []);
 
   // Con ?debug se expone el estado por frame en la consola (window.__game)
   useEffect(() => {
@@ -78,6 +85,7 @@ const Game = ({ onClassic }) => {
             </Physics>
             <IsometricCamera />
             <Effects />
+            <SceneReady onReady={onSceneReady} />
           </Suspense>
           {debug && <Stats />}
         </Canvas>
@@ -88,7 +96,8 @@ const Game = ({ onClassic }) => {
       <Minimap />
       <ZonePanel />
       <TouchControls />
-      <IntroOverlay onClassic={onClassic} />
+      {ready && <IntroOverlay onClassic={onClassic} />}
+      <AnimatePresence>{!ready && <LoadingScreen key="loading" />}</AnimatePresence>
     </div>
   );
 };

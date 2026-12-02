@@ -6,8 +6,13 @@ import { useLanguage } from "./context/LanguageContext";
 import { translations } from "./data/translations";
 import "./styles/modeSwitch.css";
 
-// El juego (three.js + Rapier) se descarga solo si se usa el modo juego
-const Game = lazy(() => import("./game/Game"));
+// El juego (three.js + Rapier) va en su propio chunk. Se precarga desde el
+// modo clásico (en segundo plano y al acercarse al botón) para que al pulsar
+// «Modo juego» ya esté descargado; `lazy` reutiliza la misma promesa.
+let gameChunk = null;
+const loadGame = () => (gameChunk ??= import("./game/Game"));
+const Game = lazy(loadGame);
+const PRELOAD_DELAY = 2500;
 // Sala de muestras de edificios: herramienta interna en ?showroom
 const Showroom = lazy(() => import("./game/showroom/Showroom"));
 const IS_SHOWROOM = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("showroom");
@@ -27,6 +32,12 @@ const HAS_WEBGL = typeof window !== "undefined" && detectWebGL();
 // Por defecto se abre el modo clásico; el juego solo con #game en la URL
 const readMode = () => (HAS_WEBGL && window.location.hash === "#game" ? "game" : "classic");
 
+// Sin precarga en segundo plano si el usuario ahorra datos o la red es lenta
+const canPreload = () => {
+  const c = navigator.connection;
+  return !c || (!c.saveData && !/(^|-)2g$/.test(c.effectiveType ?? ""));
+};
+
 function App() {
   const [mode, setMode] = useState(readMode);
   const { language } = useLanguage();
@@ -42,6 +53,16 @@ function App() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  // En el modo clásico, descarga el juego cuando el navegador esté libre
+  useEffect(() => {
+    if (mode !== "classic" || !HAS_WEBGL || IS_SHOWROOM || !canPreload()) return;
+    const timer = setTimeout(() => {
+      if (window.requestIdleCallback) window.requestIdleCallback(() => loadGame(), { timeout: 3000 });
+      else loadGame();
+    }, PRELOAD_DELAY);
+    return () => clearTimeout(timer);
+  }, [mode]);
 
   const changeMode = (next) => {
     const url = window.location.pathname + window.location.search + (next === "game" ? "#game" : "");
@@ -71,7 +92,13 @@ function App() {
       <NeuralBackground />
       <Home />
       {HAS_WEBGL && (
-        <button onClick={() => changeMode("game")} className="mode-switch-btn">
+        <button
+          onClick={() => changeMode("game")}
+          onPointerEnter={loadGame}
+          onFocus={loadGame}
+          onTouchStart={loadGame}
+          className="mode-switch-btn"
+        >
           {t.playMode}
         </button>
       )}

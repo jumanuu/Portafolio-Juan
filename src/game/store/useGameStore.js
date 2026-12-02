@@ -37,7 +37,7 @@ export const useGameStore = create((set, get) => ({
   // --- Misión del portal (no se guarda: cada visita empieza de cero). La lógica
   // está en quest/questLogic.js; aquí solo el estado.
   pieces: [], // ids recogidos (config/quest.js PIECES)
-  // off → installed (piezas en el arco) → charging (anillos) → charged → on
+  // off → installed (piezas en el arco) → charging (anillos) → on (al cruzar el último anillo)
   portal: "off",
   installedAt: 0, // performance.now() al colocar las piezas (animación de vuelo)
   ringsDone: [], // índices de anillos cruzados durante la carga

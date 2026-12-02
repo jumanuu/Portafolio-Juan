@@ -1,0 +1,133 @@
+/* Pantalla de espera «Isla Xenópolis» (game/ui/LoadingScreen.jsx).
+   Solo se animan opacity y transform (compositor), para que siga fluida aunque
+   el juego bloquee el hilo principal al montarse:
+   - color: 4 capas del título (y del halo), una por color neón, que se funden
+     en cadena (ciclo de 8 s, cada capa desfasada 2 s);
+   - pulso: el título y el halo crecen y brillan suavemente (2,4 s).
+   Los retrasos (--color-delay, --pulse-delay) los pone el componente según el
+   reloj de la página, para no saltar al cambiar de pantalla. */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  overflow: hidden;
+  background: #0b0710;
+  color: #f1eaff;
+  text-align: center;
+  padding: 0 20px;
+}
+
+/* Halo de fondo */
+.loading-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(80vw, 760px);
+  height: min(40vw, 320px);
+  margin: calc(min(40vw, 320px) / -2) 0 0 calc(min(80vw, 760px) / -2);
+  will-change: transform, opacity;
+  animation: loadingHaloPulse 2.4s ease-in-out var(--pulse-delay, 0ms) infinite;
+}
+
+.loading-halo-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--c);
+  filter: blur(70px);
+  opacity: 0;
+  will-change: opacity;
+  animation: loadingFade 8s linear calc(var(--color-delay, 0ms) - var(--i) * 2s) infinite;
+}
+
+/* Título */
+.loading-title {
+  position: relative;
+  margin: 0;
+  font-family: "Orbitron", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 7vw, 4.6rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  will-change: transform, opacity;
+  animation: loadingTitlePulse 2.4s ease-in-out var(--pulse-delay, 0ms) infinite;
+}
+
+/* Ocupa el sitio del texto; las capas de color van encima */
+.loading-title-base {
+  color: transparent;
+}
+
+.loading-title-layer {
+  position: absolute;
+  inset: 0;
+  color: var(--c);
+  text-shadow: 0 0 10px var(--c), 0 0 34px var(--c), 0 0 70px var(--c);
+  opacity: 0;
+  will-change: opacity;
+  animation: loadingFade 8s linear calc(var(--color-delay, 0ms) - var(--i) * 2s) infinite;
+}
+
+.loading-sub {
+  position: relative;
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(207, 199, 255, 0.75);
+}
+
+/* Cada capa sube 2 s y baja 2 s; con 4 capas desfasadas 2 s, siempre hay dos
+   fundiéndose y su suma se mantiene en 1 */
+@keyframes loadingFade {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  50% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes loadingTitlePulse {
+  0%, 100% {
+    transform: scale(0.99);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.012);
+    opacity: 1;
+  }
+}
+
+@keyframes loadingHaloPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.14;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-title,
+  .loading-halo,
+  .loading-title-layer,
+  .loading-halo-layer {
+    animation: none;
+  }
+
+  .loading-title-layer:nth-child(2),
+  .loading-halo-layer:first-child {
+    opacity: 1;
+  }
+
+  .loading-halo {
+    opacity: 0.18;
+  }
+}

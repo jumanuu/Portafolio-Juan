@@ -15,6 +15,7 @@ import {
   PIER_ANGLE,
   PIER_DIR,
   PIER_LENGTH,
+  PIER_WIDTH,
   PLATEAU_CENTER,
   plateauHeight,
   PLAZA_RADIUS,
@@ -315,9 +316,9 @@ const generateCity = (seed) => {
   // Muelle: empieza en la hierba (para subir sin escalón) y llega a la micro isla
   const pierStart = fromPolar(PIER_ANGLE, landRadius(PIER_ANGLE) - 1);
   const [pox, poz] = outward(PIER_ANGLE);
-  const pier = { x: pierStart[0], z: pierStart[1], yaw: Math.atan2(pox, poz), length: PIER_LENGTH, width: 3.4 };
+  const pier = { x: pierStart[0], z: pierStart[1], yaw: Math.atan2(pox, poz), length: PIER_LENGTH, width: PIER_WIDTH };
   for (let s = 0; s <= pier.length; s += 2) {
-    taken.push({ x: pier.x + pox * s, z: pier.z + poz * s, r: 2.6 });
+    taken.push({ x: pier.x + pox * s, z: pier.z + poz * s, r: PIER_WIDTH / 2 + 0.9 });
   }
   for (let a = -Math.PI; a < Math.PI; a += 0.09) {
     if (rand() < 0.45) continue;

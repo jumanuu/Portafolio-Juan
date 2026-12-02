@@ -1,15 +1,7 @@
 import { rideHeight } from "../car/rideHeight";
 import { DINO_SPAWN } from "../config/dinoIsland";
-import {
-  CHARGE_TIME,
-  INSTALL_TIME,
-  IGNITE_SPEED,
-  ISLAND_RETURN,
-  PIECE_IDS,
-  PORTAL_COOLDOWN,
-  TIDE_RINGS,
-} from "../config/quest";
-import { gameRefs, getImpactVelocity, placeCar, useGameStore } from "../store/useGameStore";
+import { CHARGE_TIME, INSTALL_TIME, ISLAND_RETURN, PIECE_IDS, PORTAL_COOLDOWN, TIDE_RINGS } from "../config/quest";
+import { gameRefs, placeCar, useGameStore } from "../store/useGameStore";
 
 // Lógica de la misión del portal. Los sensores (piezas, anillos, plaza y arco)
 // llaman a estas funciones; el estado vive en useGameStore.
@@ -74,8 +66,10 @@ export const passRing = (index, other) => {
   const done = [...ringsDone, index];
   gameRefs.shake = Math.max(gameRefs.shake, 0.25);
   if (done.length === TIDE_RINGS.length) {
-    set({ ringsDone: done, portal: "charged" });
-    showToast("charged");
+    // Con el último anillo el portal se abre: basta con cruzar el arco (sin turbo)
+    set({ ringsDone: done, portal: "on", portalOnAt: now() });
+    gameRefs.shake = Math.max(gameRefs.shake, 0.6);
+    showToast("portalOn");
   } else {
     set({ ringsDone: done });
     showToast("ringPassed", { count: done.length, total: TIDE_RINGS.length });
@@ -91,23 +85,10 @@ export const checkChargeTimeout = () => {
   }
 };
 
-// --- Arco: encenderlo o cruzarlo
+// --- Arco: con el portal abierto (tras los anillos), cruzarlo lleva a los dinosaurios
 export const crossArch = (other) => {
   if (!isCar(other)) return;
   const { portal, portalOnAt } = get();
-  if (portal === "charged") {
-    if (getImpactVelocity().speed < IGNITE_SPEED) {
-      showToast("faster");
-      return;
-    }
-    set({ portal: "on", portalOnAt: now() });
-    gameRefs.shake = Math.max(gameRefs.shake, 1);
-    // El portal retiene el coche al encenderse (si no, chocaría con el borde de la meseta)
-    other.rigidBody?.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    gameRefs.lastVelocity = { x: 0, y: 0, z: 0 };
-    showToast("portalOn");
-    return;
-  }
   if (portal === "on" && now() - portalOnAt > PORTAL_COOLDOWN * 1000) travel("dino");
 };
 
